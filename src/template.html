@@ -82,6 +82,24 @@ main{display:grid;gap:16px;min-width:0;align-content:start}
 #stylesBox .tools2{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
 #stylesBox .dim{color:var(--mut)}
 #stylesBox code{background:var(--code);padding:0 4px;border-radius:3px}
+#layoutBox{padding:12px 14px;font-size:13px}
+#layoutBox .hint{color:var(--mut);margin:0 0 10px}
+#layoutBox h4{margin:14px 0 6px;font-size:13px}
+#layoutBox table.sec{width:100%;border-collapse:collapse}
+#layoutBox table.sec th,#layoutBox table.sec td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+#layoutBox table.sec th{color:var(--mut);font-weight:600;font-size:12px}
+#layoutBox .dim{color:var(--mut)}
+#layoutBox details.tb{border:1px solid var(--bd);border-radius:8px;margin:0 0 8px;background:var(--panel)}
+#layoutBox details.tb>summary{cursor:pointer;padding:8px 10px;font-weight:600}
+#layoutBox details.tb .tbody{padding:4px 10px 10px;display:grid;gap:8px}
+#layoutBox .bar{display:flex;height:22px;border:1px solid var(--bd);border-radius:4px;overflow:hidden}
+#layoutBox .bar span{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--fg);border-right:1px solid var(--bd);min-width:0;overflow:hidden}
+#layoutBox .bar span:nth-child(odd){background:var(--soft)}
+#layoutBox .bar span:last-child{border-right:0}
+#layoutBox .colrow{display:grid;grid-template-columns:80px 76px minmax(80px,1fr) 70px;gap:8px;align-items:center}
+#layoutBox input[type=number]{width:100%;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:var(--panel);font:inherit;color:inherit}
+#layoutBox .acts{display:flex;gap:6px;flex-wrap:wrap}
+#layoutBox .badge{display:inline-block;font-size:11px;font-weight:500;padding:0 6px;border-radius:9px;background:var(--soft);color:var(--acc);margin-left:6px}
 </style>
 </head>
 <body>
@@ -168,7 +186,14 @@ main{display:grid;gap:16px;min-width:0;align-content:start}
         </select></label>
       <label class="row"><span>Ограждение блоков кода</span>
         <select id="md_fence"><option value="`">```</option><option value="~">~~~</option></select></label>
+      <label class="row"><span>Ширина изображений (&lt;img width&gt;)</span>
+        <select id="md_imgw">
+          <option value="tables">Только изображения в таблицах</option>
+          <option value="all">Все изображения</option>
+          <option value="none">Не задавать</option>
+        </select></label>
       <label class="chk"><input type="checkbox" id="md_front"><span>Блок YAML front matter<small>title, lang, source — для Jekyll, Hugo, Obsidian и подобных</small></span></label>
+      <label class="chk"><input type="checkbox" id="md_split"><span>Разбить на заметки по разделам документа<small>ZIP с отдельным .md на каждый раздел и общей папкой images/ (например, для импорта в Joplin)</small></span></label>
     </div>
   </details>
 
@@ -204,6 +229,32 @@ main{display:grid;gap:16px;min-width:0;align-content:start}
       <label class="chk"><input type="checkbox" id="s_defmap" checked><span>Стандартные правила стилей Mammoth<small>Heading 1 → h1, списки, цитаты и т. д.</small></span></label>
       <label class="row"><span>Свои правила стилей (по одному в строке)</span>
         <textarea id="s_custom" rows="3" spellcheck="false" placeholder="p[style-name='Заметка'] => div.note:fresh"></textarea></label>
+    </div>
+  </details>
+
+  <details class="grp" open>
+    <summary>Страницы и таблицы</summary>
+    <div class="body">
+      <label class="row"><span>Разделитель между разделами документа</span>
+        <select id="p_sep">
+          <option value="none">Без разделителя</option>
+          <option value="line">Линия</option>
+          <option value="label">Линия и подпись («Раздел 2 · альбомная ориентация»)</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="p_maxw" checked><span>Ширина раздела как у страницы Word<small>учитывает ориентацию раздела (в HTML — max-width раздела)</small></span></label>
+      <label class="row"><span>Ширина таблиц</span>
+        <select id="t_layout">
+          <option value="auto">Автоматически (по содержимому)</option>
+          <option value="orig">Как в оригинале (сетка столбцов Word)</option>
+          <option value="full">На всю ширину раздела (пропорции Word)</option>
+        </select></label>
+      <label class="row"><span>Скриншоты в таблицах</span>
+        <select id="t_img">
+          <option value="smart">Крупные — по ширине столбца, мелкие не менять</option>
+          <option value="fit">Все — по ширине столбца</option>
+          <option value="orig">Размер как в Word (не шире столбца)</option>
+        </select></label>
+      <p class="note" style="padding:0">Ориентацию отдельных разделов и ширину столбцов меняют на вкладке «Макет» или перетаскиванием границ столбцов в предпросмотре.</p>
     </div>
   </details>
 
@@ -266,6 +317,7 @@ main{display:grid;gap:16px;min-width:0;align-content:start}
       <button class="tab on" data-tab="preview">Предпросмотр</button>
       <button class="tab" data-tab="code" id="tabCode">HTML-код</button>
       <button class="tab" data-tab="msgs">Замечания <span id="msgCount"></span></button>
+      <button class="tab" data-tab="layout">Макет</button>
       <button class="tab" data-tab="styles">Стили</button>
       <span class="sp"></span>
       <div class="tools">
@@ -273,9 +325,10 @@ main{display:grid;gap:16px;min-width:0;align-content:start}
         <button class="small primary" id="btnDl">Скачать</button>
       </div>
     </div>
-    <div class="pane on" id="pane-preview"><p class="note" id="pvNote" hidden style="padding:8px 14px 0">Предпросмотр показывает то же содержимое в виде HTML. Сам Markdown — на вкладке «Markdown-код».</p><iframe id="frame" sandbox="" title="Предпросмотр"></iframe></div>
+    <div class="pane on" id="pane-preview"><p class="note" id="pvNote" hidden style="padding:8px 14px 0">Предпросмотр показывает то же содержимое в виде HTML. Сам Markdown — на вкладке «Markdown-код».</p><p class="note" id="pvHint" hidden style="padding:8px 14px 0">Ширину столбцов можно менять перетаскиванием их границ прямо в предпросмотре; подробные настройки — на вкладке «Макет».</p><iframe id="frame" sandbox="allow-scripts" title="Предпросмотр"></iframe></div>
     <div class="pane" id="pane-code"><textarea id="code" readonly spellcheck="false"></textarea></div>
     <div class="pane" id="pane-msgs"><div id="msgs"></div></div>
+    <div class="pane" id="pane-layout"><div id="layoutBox"></div></div>
     <div class="pane" id="pane-styles"><div id="stylesBox"></div></div>
   </section>
   <p class="note">Конвертация выполняется библиотекой Mammoth (BSD-2-Clause), встроенной в этот файл. Mammoth строит семантический HTML по стилям Word. Оформление (шрифты, цвета, отступы) переносится отдельно — в группе «Стили документа» — и только из стилей Word, а не из прямого форматирования. Для лучшего результата размечайте документ стилями заголовков и списков.</p>
@@ -296,7 +349,8 @@ const CTRL = ["o_mode","o_theme","o_lang","o_title","o_container","o_format","o_
   "s_shift","s_ids","s_toc","s_titleh1","s_empty","s_footnotes","s_comments","s_pagebreak","s_underline","s_highlight","s_strike","s_tborder","s_thead","s_defmap","s_custom",
   "i_mode","i_alt","i_altempty","i_resp","i_lazy",
   "c_enable","c_fonts","c_colors","c_text","c_para","c_tables","c_width","c_units","m_classes",
-  "o_out","md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front"];
+  "o_out","md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front",
+  "p_sep","p_maxw","t_layout","t_img","md_imgw","md_split"];
 const DEFAULTS = {};
 CTRL.forEach(id => { const el=$(id); DEFAULTS[id] = el.type==="checkbox" ? el.checked : el.value; });
 const PRESETS = {
@@ -325,7 +379,9 @@ function updateDisabled(){
   const on = $("c_enable").checked && !md;
   ["c_fonts","c_colors","c_text","c_para","c_tables","c_width","c_units"].forEach(id => $(id).disabled = md || !on);
   if(!md) $("m_classes").disabled = $("c_enable").checked;
-  ["md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front"].forEach(id => $(id).disabled = !md);
+  ["md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front","md_imgw","md_split"].forEach(id => $(id).disabled = !md);
+  $("p_maxw").disabled = md;
+  $("p_sep").disabled = md && $("md_split").checked;
 }
 
 /* ---------- ZIP (без сжатия) ---------- */
@@ -433,7 +489,7 @@ async function openZip(buf){
     ents.set(dec.decode(u8.subarray(p+46,p+46+nl)),{method:dv.getUint16(p+10,true),csize:dv.getUint32(p+20,true),off:dv.getUint32(p+42,true)});
     p+=46+nl+el+cl;
   }
-  return { async text(n){
+  async function bytes(n){
     const e=ents.get(n); if(!e) return null;
     const nl=dv.getUint16(e.off+26,true), el=dv.getUint16(e.off+28,true), s=e.off+30+nl+el;
     let data=u8.subarray(s,s+e.csize);
@@ -441,8 +497,13 @@ async function openZip(buf){
       if(typeof DecompressionStream==="undefined") throw new Error("браузер не умеет распаковывать ZIP (нужен Chrome 80+, Firefox 113+ или Safari 16.4+)");
       data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
     } else if(e.method!==0) throw new Error("неподдерживаемый метод сжатия в ZIP");
-    return dec.decode(data);
-  }};
+    else data=data.slice();
+    return data;
+  }
+  return {
+    async text(n){ const d=await bytes(n); return d?dec.decode(d):null; },
+    async all(){ const m=new Map(); for(const n of ents.keys()){ if(n.endsWith("/")) continue; m.set(n,await bytes(n)); } return m; }
+  };
 }
 function parseXml(txt){
   const d=new DOMParser().parseFromString(txt,"application/xml");
@@ -534,7 +595,67 @@ async function readDocxInfo(buf){
   let page=null; const sects=dd2.getElementsByTagNameNS(W,"sectPr");
   if(sects.length){ const s=sects[sects.length-1], sz=kid(s,"pgSz"), mg=kid(s,"pgMar");
     if(sz&&mg){ const w=tw(wa(sz,"w")), l=tw(wa(mg,"left")), r=tw(wa(mg,"right")); if(w&&l!==undefined&&r!==undefined) page={textWidth:w-l-r}; } }
-  return {styles,used,page,defPara,effPara,effChar,effTable};
+  let layout=null;
+  try{ layout=readLayout(dd2); if(layout.sections.length>1) layout.markedBuf=await markSections(z,dd2,layout); }catch(_){ layout=null; }
+  return {styles,used,page,defPara,effPara,effChar,effTable,layout};
+}
+
+/* ---------- разделы, таблицы и размеры изображений из docx ---------- */
+const WP_NS="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+const MC_NS="http://schemas.openxmlformats.org/markup-compatibility/2006";
+const VML_NS="urn:schemas-microsoft-com:vml";
+const R_NS="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const SECT_MARK="@@DXSEC@@";
+function readSect(sp){
+  const sz=sp?kid(sp,"pgSz"):null, mg=sp?kid(sp,"pgMar"):null;
+  const n=(el,a,d)=>{ const v=el?parseInt(wa(el,a),10):NaN; return isNaN(v)?d:v; };
+  const w=n(sz,"w",11906), h=n(sz,"h",16838);
+  return {w,h,orient:w>h?"landscape":"portrait",mt:n(mg,"top",1134),mb:n(mg,"bottom",1134),ml:n(mg,"left",1134),mr:n(mg,"right",1134)};
+}
+function sectEndParagraphs(body){
+  const out=[];
+  for(const p of kids(body,"p")){ const pp=kid(p,"pPr"); if(pp&&kid(pp,"sectPr")) out.push(p); }
+  return out;
+}
+function readLayout(dd){
+  const body=dd.getElementsByTagNameNS(W,"body")[0];
+  const L={sections:[],tables:[],imgs:[]};
+  if(!body){ L.sections.push(readSect(null)); return L; }
+  for(const p of sectEndParagraphs(body)) L.sections.push(readSect(kid(kid(p,"pPr"),"sectPr")));
+  L.sections.push(readSect(kid(body,"sectPr")));
+  for(const t of dd.getElementsByTagNameNS(W,"tbl")){
+    let a=t.parentNode, nested=false;
+    while(a&&a!==body){ if(a.localName==="tc"&&a.namespaceURI===W){ nested=true; break; } a=a.parentNode; }
+    if(nested) continue;
+    L.tables.push({grid:kids(kid(t,"tblGrid"),"gridCol").map(c=>parseInt(wa(c,"w"),10)||0)});
+  }
+  const inChoice=n=>{ for(let a=n.parentNode;a;a=a.parentNode){ if(a.localName==="Choice"&&a.namespaceURI===MC_NS) return true; } return false; };
+  for(const e of dd.getElementsByTagName("*")){
+    if(e.namespaceURI===WP_NS&&(e.localName==="inline"||e.localName==="anchor")){
+      if(inChoice(e)||!e.getElementsByTagNameNS(A_NS,"blip").length) continue;
+      const ex=[...e.children].find(c=>c.localName==="extent"&&c.namespaceURI===WP_NS);
+      L.imgs.push({w:ex?Math.round((parseInt(ex.getAttribute("cx"),10)||0)/9525):0,h:ex?Math.round((parseInt(ex.getAttribute("cy"),10)||0)/9525):0});
+    } else if(e.namespaceURI===VML_NS&&e.localName==="imagedata"&&e.getAttributeNS(R_NS,"id")){
+      const sh=e.parentNode, st=(sh&&sh.getAttribute&&sh.getAttribute("style"))||"";
+      const mw=/(?:^|;)\s*width:\s*([\d.]+)pt/.exec(st), mh=/(?:^|;)\s*height:\s*([\d.]+)pt/.exec(st);
+      L.imgs.push({w:mw?Math.round(parseFloat(mw[1])*4/3):0,h:mh?Math.round(parseFloat(mh[1])*4/3):0});
+    }
+  }
+  return L;
+}
+// Mammoth не видит разрывов разделов, поэтому после каждого абзаца с sectPr вставляется
+// абзац-маркер; в HTML он находится по тексту и заменяется границей раздела.
+async function markSections(z,dd,L){
+  const body=dd.getElementsByTagNameNS(W,"body")[0], ends=sectEndParagraphs(body);
+  if(!ends.length) return null;
+  const copy=parseXml(new XMLSerializer().serializeToString(dd)), cb=copy.getElementsByTagNameNS(W,"body")[0];
+  for(const p of sectEndParagraphs(cb)){
+    const mp=copy.createElementNS(W,"w:p"), r=copy.createElementNS(W,"w:r"), t=copy.createElementNS(W,"w:t");
+    t.textContent=SECT_MARK; r.appendChild(t); mp.appendChild(r); p.parentNode.insertBefore(mp,p.nextSibling);
+  }
+  const all=await z.all();
+  all.set("word/document.xml",new TextEncoder().encode(new XMLSerializer().serializeToString(copy)));
+  return await makeZip([...all].map(([name,data])=>({name,data}))).arrayBuffer();
 }
 
 /* ---------- сопоставление стилей и генерация CSS ---------- */
@@ -716,7 +837,9 @@ function toMarkdown(doc,body,o,ctx){
         if(href.startsWith("#")){ const s=anchorMap.get(href.slice(1)); if(!s||!inner.trim()) return inner; return "["+inner+"](#"+s+")"; }
         return inner.trim()?"["+inner+"]("+urlMd(href)+")":"";
       }
-      case "img": { const src=node.getAttribute("src"); if(!src) return ""; return "!["+(node.getAttribute("alt")||"").replace(/[\[\]]/g,"")+"]("+urlMd(src)+")"; }
+      case "img": { const src=node.getAttribute("src"); if(!src) return ""; const wd=parseInt(node.getAttribute("width"),10);
+        if(wd>0) return '<img src="'+esc(src)+'" alt="'+esc(node.getAttribute("alt")||"")+'" width="'+wd+'">';
+        return "!["+(node.getAttribute("alt")||"").replace(/[\[\]]/g,"")+"]("+urlMd(src)+")"; }
       case "sup": { const a=node.querySelector("a[href]"), m=a&&/-(foot|end)note-(\d+)$/.exec(a.getAttribute("href")); if(m) return "[^"+(m[1]==="end"?"e":"")+m[2]+"]"; }
       /* falls through */
       case "u": case "mark": case "sub": { const inner=kidsMd(); return (keepHtml&&inner.trim())?"<"+t+">"+inner+"</"+t+">":inner; }
@@ -737,8 +860,8 @@ function toMarkdown(doc,body,o,ctx){
     const rows=[...t.querySelectorAll("tr")].filter(r=>r.closest("table")===t);
     if(!rows.length) return "";
     const cells=r=>[...r.children].filter(c=>/^t[dh]$/i.test(c.tagName));
-    const complex=o.md_tables==="html"||rows.some(r=>cells(r).some(c=>+c.getAttribute("colspan")>1||+c.getAttribute("rowspan")>1||c.querySelector("table,ul,ol,pre,blockquote,h1,h2,h3,h4,h5,h6,hr")));
-    if(complex){ htmlTables++; const tmp=doc.createElement("div"); tmp.appendChild(t.cloneNode(true)); const lines=[]; serializeChildren(tmp,0,lines); return lines.join("\n"); }
+    const complex=o.md_tables==="html"||t.hasAttribute("data-dx-spec")||rows.some(r=>cells(r).some(c=>+c.getAttribute("colspan")>1||+c.getAttribute("rowspan")>1||c.querySelector("table,ul,ol,pre,blockquote,h1,h2,h3,h4,h5,h6,hr")));
+    if(complex){ htmlTables++; const tmp=doc.createElement("div"); tmp.appendChild(t.cloneNode(true)); const lines=[]; serializeChildren(tmp,0,lines); return stripDx(lines.join("\n")); }
     const grid=rows.map(r=>cells(r).map(cellText)), cols=Math.max(1,...grid.map(r=>r.length));
     grid.forEach(r=>{ while(r.length<cols) r.push(""); });
     const line=r=>"| "+r.map(x=>x||" ").join(" | ")+" |";
@@ -787,9 +910,272 @@ function toMarkdown(doc,body,o,ctx){
     heads.forEach(h=>{ const lvl=+h.tagName[1]; while(st.length&&st[st.length-1]>=lvl) st.pop(); lines.push("  ".repeat(st.length)+bullet+" ["+escMd(h.textContent.replace(/\s+/g," ").trim())+"](#"+headSlug.get(h)+")"); st.push(lvl); });
     parts.push(lines.join("\n"));
   }
-  blocks(body).forEach(b=>parts.push(b));
-  if(defs.length) parts.push(defs.map(d=>{ const bl=blocks(d.el).join("\n\n").split("\n").map((l,i)=>i===0||l===""?l:"    "+l).join("\n"); return "[^"+d.label+"]: "+bl; }).join("\n"));
-  return {text:parts.join("\n\n")+"\n",htmlTables};
+  const defText=d=>{ const bl=blocks(d.el).join("\n\n").split("\n").map((l,i)=>i===0||l===""?l:"    "+l).join("\n"); return "[^"+d.label+"]: "+bl; };
+  const R=ctx.R, secEls=(R&&R.useSec)?[...body.children].filter(c=>c.matches&&c.matches("section.docx-section")):null;
+  if(!secEls||!secEls.length){
+    blocks(body).forEach(b=>parts.push(b));
+    if(defs.length) parts.push(defs.map(defText).join("\n"));
+    return {text:parts.join("\n\n")+"\n",htmlTables,notes:null};
+  }
+  const secOf=e=>R.secs[(+e.getAttribute("data-section")||1)-1];
+  const sb=secEls.map(e=>blocks(e));
+  if(o.md_split&&secEls.length>1){
+    const notes=[], used=new Set(), safe=x=>x.replace(/[\\\/:*?"<>|\r\n]+/g," ").replace(/\s+/g," ").trim().slice(0,60);
+    secEls.forEach((e,k)=>{
+      const S=secOf(e), bl=sb[k].slice(), h=e.querySelector("h1,h2,h3,h4,h5,h6"), ht=h?headingText(h):"";
+      const hasH1=bl.length&&(/^# /.test(bl[0])||/^[^\n]+\n=+$/.test(bl[0]));
+      const out=[]; if(!hasH1) out.push("# "+escMd(ctx.title)+" — раздел "+S.n);
+      if(hasH1) out.push(bl.shift());
+      out.push(secComment(S)); bl.forEach(b=>out.push(b));
+      const txt=out.join("\n\n"), my=defs.filter(d=>txt.includes("[^"+d.label+"]"));
+      if(my.length) out.push(my.map(defText).join("\n"));
+      let nm=String(k+1).padStart(2,"0")+" - "+(safe(ht)||("Раздел "+S.n))+" ("+ORIENT_RU[S.eo]+")", base=nm, i=2; while(used.has(nm)) nm=base+" "+(i++); used.add(nm);
+      notes.push({name:nm+".md",text:out.join("\n\n")+"\n"});
+    });
+    return {text:notes.map(n=>"===== "+n.name+" =====\n"+n.text).join("\n"),htmlTables,notes};
+  }
+  secEls.forEach((e,k)=>{
+    const S=secOf(e);
+    if(k>0&&o.p_sep!=="none"){ parts.push("---"); if(o.p_sep==="label") parts.push(wrap(strongM,secLabel(S))); }
+    parts.push(secComment(S)); sb[k].forEach(b=>parts.push(b));
+  });
+  if(defs.length) parts.push(defs.map(defText).join("\n"));
+  return {text:parts.join("\n\n")+"\n",htmlTables,notes:null};
+}
+
+/* ---------- макет: разделы, ориентация, ширина столбцов ---------- */
+const ORIENT_RU={portrait:"книжная",landscape:"альбомная"};
+const CELL_PAD=14;
+const fmtN=v=>String(+(+v).toFixed(2));
+const mmOf=t=>+(t/56.693).toFixed(1);
+function paperName(w,h){
+  const a=Math.min(w,h), b=Math.max(w,h), near=(x,y)=>Math.abs(x-y)<60;
+  if(near(a,11906)&&near(b,16838)) return "A4";
+  if(near(a,16838)&&near(b,23811)) return "A3";
+  if(near(a,8391)&&near(b,11906)) return "A5";
+  if(near(a,12240)&&near(b,15840)) return "Letter";
+  if(near(a,12240)&&near(b,20160)) return "Legal";
+  return "";
+}
+function normPct(arr){
+  const sum=arr.reduce((a,b)=>a+b,0)||1;
+  const out=arr.map(x=>+(x/sum*100).toFixed(2));
+  const head=out.slice(0,-1).reduce((a,b)=>a+b,0);
+  out[out.length-1]=+(100-head).toFixed(2);
+  return out;
+}
+function setCol(cols,k,v){
+  const n=cols.length; if(n<2) return [100];
+  v=Math.max(3,Math.min(100-3*(n-1),+v||3));
+  const rest=cols.reduce((a,b,i)=>i===k?a:a+b,0);
+  return normPct(cols.map((x,i)=>i===k?v:(rest>0?x*(100-v)/rest:(100-v)/(n-1))));
+}
+function fitCols(T){
+  const n=T.cols, orig=T.orig?T.orig.cols:Array(n).fill(100/n);
+  const idx=[...Array(n).keys()], imgC=idx.filter(i=>T.imgW[i]>0), txtC=idx.filter(i=>!(T.imgW[i]>0));
+  if(!imgC.length) return normPct(orig);
+  let txt=txtC.map(i=>Math.max(6,Math.min(orig[i],15)));
+  let tsum=txt.reduce((a,b)=>a+b,0);
+  if(100-tsum<30&&tsum>0){ const k=70/tsum; txt=txt.map(x=>x*k); tsum=70; }
+  const rest=100-tsum, isum=imgC.reduce((a,i)=>a+T.imgW[i],0), out=[];
+  txtC.forEach((i,j)=>out[i]=txt[j]); imgC.forEach(i=>out[i]=rest*T.imgW[i]/isum);
+  return normPct(out);
+}
+function effSection(L,i,lay){
+  const s=(L&&L.sections.length)?L.sections[Math.min(i,L.sections.length-1)]:readSect(null);
+  const ov=lay&&lay.sec&&lay.sec[i];
+  const eo=(ov==="portrait"||ov==="landscape")?ov:s.orient;
+  let W=s.w, H=s.h; if(eo!==s.orient){ W=s.h; H=s.w; }
+  return {n:i+1,doc:s.orient,eo,over:eo!==s.orient,W,H,mt:s.mt,mb:s.mb,ml:s.ml,mr:s.mr,
+    content:Math.max(100,Math.round((W-s.ml-s.mr)/15)),paper:paperName(W,H)};
+}
+function secLabel(S){
+  return "Раздел "+S.n+" · "+ORIENT_RU[S.eo]+" ориентация"+(S.paper?" ("+S.paper+", "+mmOf(S.W)+" × "+mmOf(S.H)+" мм)":" ("+mmOf(S.W)+" × "+mmOf(S.H)+" мм)");
+}
+function secComment(S){
+  return "<!-- section "+S.n+": "+S.eo+(S.over?" (original: "+S.doc+")":"")+", "+(S.paper?S.paper+" ":"")+mmOf(S.W)+"x"+mmOf(S.H)+" mm, content width "+S.content+" px -->";
+}
+function domGrid(t){
+  const occ=[]; let max=0, merged=false; const cellCol=new Map();
+  [...t.rows].forEach((r,ri)=>{
+    occ[ri]=occ[ri]||[]; let c=0;
+    for(const cell of r.cells){
+      while(occ[ri][c]) c++;
+      const cs=Math.max(1,cell.colSpan|0), rs=Math.max(1,cell.rowSpan|0);
+      if(cs>1||rs>1) merged=true;
+      cellCol.set(cell,{c,cs});
+      for(let dr=0;dr<rs;dr++){ occ[ri+dr]=occ[ri+dr]||[]; for(let dc=0;dc<cs;dc++) occ[ri+dr][c+dc]=1; }
+      c+=cs;
+    }
+    max=Math.max(max,c,occ[ri].length);
+  });
+  return {cols:max,merged,cellCol};
+}
+const stripDx=s=>s.replace(/ data-dx-[a-z]+="[^"]*"/g,"");
+
+function layoutPass(doc,body,entry,o,messages){
+  const L=entry.info&&entry.info.layout, lay=state.layout[entry.key]||{sec:{},tbl:{}}, md=o.o_out==="md";
+  // 1. разделы: ищем абзацы-маркеры
+  const secOf=new Map(); let n=0;
+  for(const c of [...body.children]){
+    if(c.textContent.trim()===SECT_MARK){ c.remove(); n++; continue; }
+    secOf.set(c,n);
+  }
+  const nSec=n+1, secs=[]; for(let i=0;i<nSec;i++) secs.push(effSection(L,i,lay));
+  const secIdx=el=>{ while(el&&el.parentNode!==body) el=el.parentNode; return el&&secOf.has(el)?secOf.get(el):0; };
+  const clampS=i=>secs[Math.min(Math.max(i,0),secs.length-1)];
+  // 2. таблицы
+  const tbls=[...body.querySelectorAll("table")].filter(t=>!t.parentElement.closest("td,th"));
+  const origOk=!!L&&L.tables.length===tbls.length;
+  if(L&&tbls.length&&!origOk) messages.push({type:"info",message:"Сетку столбцов Word не удалось сопоставить с таблицами (число таблиц не совпало): ширины «как в оригинале» недоступны."});
+  const imgsAll=[...body.querySelectorAll("img")].filter(i=>!i.closest('li[id*="-footnote-"],li[id*="-endnote-"]'));
+  const sizeOk=!!L&&imgsAll.length>0&&L.imgs.length===imgsAll.length;
+  if(L&&imgsAll.length&&!sizeOk) messages.push({type:"info",message:"Размеры изображений из Word определить не удалось (число изображений не совпало): ширина скриншотов считается по столбцу."});
+  if(sizeOk) imgsAll.forEach((im,i)=>{ const z=L.imgs[i]; if(z.w){ im.setAttribute("data-dx-w",z.w); im.setAttribute("data-dx-h",z.h); } });
+  const tinfo=tbls.map((t,ti)=>{
+    const g=domGrid(t), sec=secIdx(t), S=clampS(sec);
+    const og=origOk?L.tables[ti].grid.map(x=>x/15):null;
+    const ogOk=!!og&&g.cols>0&&og.length===g.cols&&og.every(x=>x>0);
+    const sum=ogOk?og.reduce((a,b)=>a+b,0):0;
+    const orig=ogOk?{w:+Math.min(100,sum/S.content*100).toFixed(1),cols:normPct(og)}:null;
+    const ed=lay.tbl&&lay.tbl[ti], edOk=!!ed&&Array.isArray(ed.cols)&&ed.cols.length===g.cols;
+    let spec=null, src="";
+    if(edOk){ spec={w:Math.max(10,Math.min(100,+ed.w||100)),cols:ed.cols.map(Number)}; src="edit"; }
+    else if(o.t_layout!=="auto"&&orig){ spec={w:o.t_layout==="full"?100:orig.w,cols:orig.cols.slice()}; src="mode"; }
+    return {t,ti,sec,S,g,og:ogOk?og:null,orig,spec,src,imgW:Array(g.cols).fill(0)};
+  });
+  tinfo.forEach(T=>{
+    T.t.setAttribute("data-dx-ti",T.ti);
+    if(T.g.merged) T.t.setAttribute("data-dx-merged","1");
+    if(!T.spec) return;
+    T.t.setAttribute("data-dx-spec","1");
+    T.t.setAttribute("style","table-layout:fixed;width:"+fmtN(T.spec.w)+"%");
+    const cg=doc.createElement("colgroup");
+    T.spec.cols.forEach(pc=>{ const c=doc.createElement("col"); c.setAttribute("style","width:"+fmtN(pc)+"%"); cg.appendChild(c); });
+    const cap=[...T.t.children].find(c=>c.tagName==="CAPTION"); if(cap) cap.after(cg); else T.t.prepend(cg);
+  });
+  // 3. изображения
+  const mdImg=o.md_imgw||"tables";
+  imgsAll.forEach(im=>{
+    const ew=+im.getAttribute("data-dx-w")||0, cell=im.closest("td,th");
+    const T=cell?tinfo.find(x=>x.t===cell.closest("table")):null;
+    const S=T?T.S:clampS(secIdx(im));
+    let pw=0, fit=false;
+    if(T){
+      const cc=T.g.cellCol.get(cell)||{c:0,cs:1};
+      let shot=true;
+      if(ew){ const ocw=T.og?Math.max(20,T.og.slice(cc.c,cc.c+cc.cs).reduce((a,b)=>a+b,0)-CELL_PAD):null; shot=ocw?ew>=0.6*ocw:ew>=200; }
+      if(shot&&cc.cs===1) T.imgW[cc.c]=Math.max(T.imgW[cc.c],ew||300);
+      fit=o.t_img==="fit"||(o.t_img==="smart"&&shot);
+      if(T.spec){
+        let pc=0; for(let k=cc.c;k<cc.c+cc.cs;k++) pc+=T.spec.cols[k]||0;
+        const cellPx=Math.max(20,T.spec.w/100*T.S.content*pc/100-CELL_PAD);
+        pw=fit?cellPx:(ew?Math.min(ew,cellPx):0);
+        if(!md){
+          if(fit) im.setAttribute("style","width:100%;height:auto");
+          else if(ew) im.setAttribute("style","width:"+ew+"px;max-width:100%;height:auto");
+          if(fit||ew) im.setAttribute("data-dx-fit","1");
+        }
+      } else pw=ew?Math.min(ew,S.content):0;
+    } else pw=ew?Math.min(ew,S.content):0;
+    if(md&&mdImg!=="none"&&pw>0&&(T||mdImg==="all")) im.setAttribute("width",Math.round(pw));
+  });
+  // 4. оформление разделов
+  const useSec=nSec>1||secs.some(x=>x.eo==="landscape"||x.over);
+  const secInfo=[];
+  if(useSec){
+    const els=[]; for(let i=0;i<nSec;i++){
+      const e=doc.createElement("section"); e.className="docx-section docx-"+secs[i].eo;
+      e.setAttribute("data-section",i+1); e.setAttribute("data-orientation",secs[i].eo);
+      if(o.p_maxw&&!md) e.setAttribute("style","max-width:"+secs[i].content+"px;margin-left:auto;margin-right:auto");
+      els.push(e);
+    }
+    [...body.children].forEach(c=>els[Math.min(secOf.has(c)?secOf.get(c):nSec-1,nSec-1)].appendChild(c));
+    let first=true;
+    els.forEach((e,i)=>{
+      if(!e.children.length) return;
+      if(!first&&!md&&o.p_sep!=="none"){
+        const hr=doc.createElement("hr"); hr.className="docx-sep"; body.appendChild(hr);
+        if(o.p_sep==="label"){ const lb=doc.createElement("p"); lb.className="docx-sep-label"; lb.textContent=secLabel(secs[i]); body.appendChild(lb); }
+      }
+      body.appendChild(e); first=false;
+    });
+  }
+  secs.forEach(S=>secInfo.push(S));
+  const R={useSec,secs:secInfo,origOk,sizeOk,
+    tables:tinfo.map(T=>({ti:T.ti,sec:T.sec,rows:T.t.rows.length,cols:T.g.cols,merged:T.g.merged,imgs:T.t.querySelectorAll("img").length,
+      spec:T.spec,src:T.src,orig:T.orig,imgW:T.imgW,content:T.S.content}))};
+  return R;
+}
+function layoutCss(o,R,full){
+  const out=[];
+  if(!R.useSec) return out;
+  if(full&&o.p_maxw) out.push("body{max-width:none}");
+  if(o.p_sep!=="none") out.push(".docx-sep{border:0;border-top:2px dashed #999;margin:2.5em 0 .5em}",".docx-sep-label{margin:0 0 1.5em;color:#666;font-size:.85em;text-align:center}");
+  const keys=new Map();
+  R.secs.forEach((S,i)=>{
+    const k=[S.W,S.H,S.mt,S.mr,S.mb,S.ml].join("x");
+    if(!keys.has(k)) keys.set(k,{name:"docx-p"+(keys.size+1),S,idx:[]});
+    keys.get(k).idx.push(i+1);
+  });
+  keys.forEach(v=>{
+    const S=v.S;
+    out.push("@page "+v.name+"{size:"+mmOf(S.W)+"mm "+mmOf(S.H)+"mm;margin:"+[S.mt,S.mr,S.mb,S.ml].map(mmOf).join("mm ")+"mm}");
+    out.push(v.idx.map(i=>'.docx-section[data-section="'+i+'"]').join(",")+"{page:"+v.name+"}");
+  });
+  if(o.p_sep!=="none") out.push("@media print{.docx-sep,.docx-sep-label{display:none}}");
+  return out;
+}
+const PV_JS=`(function(){
+var st=document.createElement("style");st.textContent=".dxh{position:absolute;width:9px;cursor:col-resize;z-index:50}.dxh:hover,.dxh.on{background:rgba(37,99,235,.35)}";document.head.appendChild(st);
+var layer=document.createElement("div");layer.style.cssText="position:absolute;left:0;top:0;width:0;height:0";document.body.appendChild(layer);
+var drag=false;
+function build(){
+  if(drag) return; layer.innerHTML="";
+  var sx=window.pageXOffset, sy=window.pageYOffset;
+  [].slice.call(document.querySelectorAll("table[data-dx-ti]")).forEach(function(t){
+    if(t.getAttribute("data-dx-merged")==="1"||!t.rows.length) return;
+    var cells=[].slice.call(t.rows[0].cells); if(cells.length<2) return;
+    var tr=t.getBoundingClientRect();
+    cells.slice(0,-1).forEach(function(c,k){
+      var r=c.getBoundingClientRect(), h=document.createElement("div");
+      h.className="dxh"; h.title="Потяните, чтобы изменить ширину столбцов";
+      h.style.left=(r.right+sx-4)+"px"; h.style.top=(tr.top+sy)+"px"; h.style.height=tr.height+"px";
+      h.addEventListener("mousedown",function(ev){ start(ev,t,k,h); });
+      layer.appendChild(h);
+    });
+  });
+}
+function start(ev,t,k,h){
+  ev.preventDefault(); drag=true; h.className="dxh on";
+  var cells=[].slice.call(t.rows[0].cells), w=cells.map(function(c){return c.getBoundingClientRect().width;});
+  var tw=w.reduce(function(a,b){return a+b;},0);
+  var pr=t.parentElement, cs=getComputedStyle(pr), cont=pr.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  var tp=Math.max(10,Math.min(100,Math.round(tw/cont*1000)/10));
+  var cg=t.querySelector("colgroup");
+  if(!cg||cg.children.length!==cells.length){ if(cg) cg.remove(); cg=document.createElement("colgroup"); cells.forEach(function(){cg.appendChild(document.createElement("col"));}); t.insertBefore(cg,t.firstChild); }
+  t.style.tableLayout="fixed"; t.style.width=tp+"%";
+  var x0=ev.clientX, min=Math.max(12,tw*0.03), a=w[k], b=w[k+1], cur=w.slice();
+  function apply(){ for(var i=0;i<cur.length;i++) cg.children[i].style.width=(cur[i]/tw*100).toFixed(2)+"%"; }
+  apply();
+  function mv(e){ var dx=Math.max(min-a,Math.min(b-min,e.clientX-x0)); cur[k]=a+dx; cur[k+1]=b-dx; apply(); }
+  function up(){
+    document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); drag=false;
+    var p=cur.map(function(x){return Math.round(x/tw*10000)/100;}), s=0; for(var i=0;i<p.length-1;i++) s+=p[i];
+    p[p.length-1]=Math.round((100-s)*100)/100;
+    parent.postMessage({dx:"cols",ti:+t.getAttribute("data-dx-ti"),w:tp,cols:p,y:window.pageYOffset},"*");
+  }
+  document.addEventListener("mousemove",mv); document.addEventListener("mouseup",up);
+}
+window.addEventListener("load",function(){ build(); window.scrollTo(0,window.__DXS||0); setTimeout(build,300); });
+window.addEventListener("resize",build);
+if(window.ResizeObserver) new ResizeObserver(build).observe(document.body);
+})();`;
+function withPvScript(html,entry,R){
+  if(!R||!R.tables.some(t=>!t.merged&&t.cols>1)) return html;
+  const sc='<script>window.__DXS='+(+entry.pvY||0)+';'+PV_JS+'<\/script>';
+  const i=html.lastIndexOf("</body>");
+  return i<0?html+sc:html.slice(0,i)+sc+html.slice(i);
 }
 
 /* ---------- конвертация ---------- */
@@ -834,7 +1220,8 @@ async function convert(entry,o){
       return {src:"images/"+name};
     })
   };
-  const res = await mammoth.convertToHtml({arrayBuffer: entry.buffer}, opts);
+  const lbuf = entry.info&&entry.info.layout&&entry.info.layout.markedBuf;
+  const res = await mammoth.convertToHtml({arrayBuffer: lbuf||entry.buffer}, opts);
   res.messages.forEach(m=>messages.push({type:m.type,message:m.message}));
   if(!res.value.trim()) messages.push({type:"warning",message:"Документ не содержит преобразуемого содержимого."});
 
@@ -842,13 +1229,17 @@ async function convert(entry,o){
   const body = doc.body;
   const full = o.o_mode==="full";
 
+  // разделы, ширина столбцов таблиц, размеры изображений
+  let R=null;
+  try{ R=layoutPass(doc,body,entry,o,messages); }catch(err){ messages.push({type:"warning",message:"Не удалось применить макет (разделы, ширины столбцов): "+((err&&err.message)||err)}); }
+
   // изображения
   body.querySelectorAll("img").forEach(img=>{
     if(o.i_mode==="omit"){ const p=img.parentElement; img.remove(); if(p && p!==body && p.tagName==="P" && !p.textContent.trim() && !p.children.length) p.remove(); return; }
     if(!o.i_alt) img.removeAttribute("alt");
     if(o.i_altempty && !img.hasAttribute("alt")) img.setAttribute("alt","");
     if(o.i_lazy) img.setAttribute("loading","lazy");
-    if(o.i_resp && !full) img.setAttribute("style","max-width:100%;height:auto");
+    if(o.i_resp && !full && !img.hasAttribute("data-dx-fit")) img.setAttribute("style","max-width:100%;height:auto");
   });
 
   // сноски
@@ -868,7 +1259,8 @@ async function convert(entry,o){
         thead.appendChild(first);
         rows.slice(1).forEach(r=>tbody.appendChild(r));
         [...t.querySelectorAll("tbody")].forEach(b=>{ if(!b.children.length) b.remove(); });
-        t.prepend(thead); if(tbody.children.length) t.appendChild(tbody);
+        const cg0=[...t.children].find(c=>c.tagName==="COLGROUP"); if(cg0) cg0.after(thead); else t.prepend(thead);
+        if(tbody.children.length) t.appendChild(tbody);
       }
     }
     if(o.s_tborder && !full) t.setAttribute("border","1");
@@ -894,12 +1286,17 @@ async function convert(entry,o){
   if(o.o_out==="md"){
     if(o.i_mode==="embed" && body.querySelector("img")) messages.push({type:"warning",message:"Изображения встроены в Markdown как data-URI. Многие редакторы такие картинки не показывают: выберите «Вынести в файлы (ZIP)»."});
     const title=firstHeading||entry.base;
-    const md=toMarkdown(doc,body,o,{heads,title,fileName:entry.name});
+    const md=toMarkdown(doc,body,o,{heads,title,fileName:entry.name,R});
+    if(o.md_split){
+      if(md.notes) { if(o.md_front||o.s_toc) messages.push({type:"info",message:"В режиме заметок по разделам блок front matter и оглавление не создаются."}); messages.push({type:"info",message:"Разбиение по разделам: заметок — "+md.notes.length+". В архив добавлены заметки .md и общая папка images/."}); }
+      else messages.push({type:"info",message:"В документе один раздел — разбиение на заметки не выполнено."});
+    }
     if(md.htmlTables) messages.push({type:"info",message:"Таблиц, сохранённых как HTML (объединённые ячейки, вложенное содержимое или выбран режим «всегда HTML»): "+md.htmlTables+"."});
     const pcss=[].concat(themeCss("auto"),"img{max-width:100%;height:auto}","table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:.4em .7em;vertical-align:top}");
     let pv='<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+pcss.join("")+'</style></head><body>'+body.innerHTML+'</body></html>';
     images.forEach(im=>{ pv=pv.split('src="images/'+im.name+'"').join('src="data:'+im.ct+';base64,'+im.b64+'"'); });
-    return {html:md.text, preview:pv, images, messages, size:md.text.length, items:maps.items, css:"", ext:"md"};
+    pv=withPvScript(pv,entry,R);
+    return {html:md.text, notes:md.notes, preview:pv, images, messages, size:md.text.length, items:maps.items, css:"", ext:"md", layout:R};
   }
   if(o.s_ids || o.s_toc){
     const used=new Set([...body.querySelectorAll("[id]")].map(e=>e.id));
@@ -930,7 +1327,8 @@ async function convert(entry,o){
   }
 
   // CSS из стилей документа
-  const docCss = (o.c_enable && entry.info) ? genCss(entry,o,maps.items,full) : [];
+  const o2 = (R&&R.useSec&&o.p_maxw) ? Object.assign({},o,{c_width:false}) : o;
+  const docCss = ((o.c_enable && entry.info) ? genCss(entry,o2,maps.items,full) : []).concat(R?layoutCss(o,R,full):[]);
   // сериализация
   let bodyLines;
   if(o.o_format==="pretty"){ bodyLines=[]; serializeChildren(body, full?1:0, bodyLines); }
@@ -954,19 +1352,23 @@ async function convert(entry,o){
     html = head.concat(bodyLines,["</body>","</html>"]).join("\n")+"\n";
   }
 
-  // предпросмотр (картинки из файлов подставляем как data URI)
-  let preview = html;
+  // предпросмотр (картинки из файлов подставляем как data URI); служебные data-dx-* в файл не попадают
+  const htmlRaw = html; html = stripDx(html);
+  let preview = htmlRaw;
   if(!full) {
     const css=[].concat(themeCss("auto"),"img{max-width:100%;height:auto}","table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:.4em .7em;vertical-align:top}");
-    preview='<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+css.join("")+'</style></head><body>'+html+'</body></html>';
+    preview='<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+css.join("")+'</style></head><body>'+htmlRaw+'</body></html>';
   }
   images.forEach(im=>{ preview = preview.split('src="images/'+im.name+'"').join('src="data:'+im.ct+';base64,'+im.b64+'"'); });
+  preview = withPvScript(preview,entry,R);
 
-  return {html, preview, images, messages, size:html.length, items:maps.items, css:docCss.join("\n"), ext:"html"};
+  return {html, preview, images, messages, size:html.length, items:maps.items, css:docCss.join("\n"), ext:"html", layout:R};
 }
 
 /* ---------- состояние и интерфейс ---------- */
-const state={files:[],sel:-1,token:0,map:loadMap()};
+function loadLayout(){ try{ return JSON.parse(localStorage.getItem("docx2html.layout")||"{}")||{}; }catch(e){ return {}; } }
+function saveLayout(){ try{ localStorage.setItem("docx2html.layout",JSON.stringify(state.layout)); }catch(e){} }
+const state={files:[],sel:-1,token:0,map:loadMap(),layout:loadLayout(),open:new Set()};
 function baseName(n){ return n.replace(/\.docx$/i,""); }
 function fmtSize(n){ return n<1024? n+" Б" : n<1048576 ? (n/1024).toFixed(1)+" КБ" : (n/1048576).toFixed(1)+" МБ"; }
 
@@ -975,7 +1377,7 @@ async function addFiles(list){
   for(const f of list){
     if(f.name.startsWith("~$")) continue;
     if(!/\.docx$/i.test(f.name)){ rejected.push(f.name); continue; }
-    const entry={name:f.name,base:baseName(f.name),size:f.size,buffer:await f.arrayBuffer(),status:"queue",info:null,infoErr:null};
+    const entry={name:f.name,key:f.name+"|"+f.size,pvY:0,base:baseName(f.name),size:f.size,buffer:await f.arrayBuffer(),status:"queue",info:null,infoErr:null};
     try{ entry.info=await readDocxInfo(entry.buffer); }catch(err){ entry.infoErr=(err&&err.message)||String(err); }
     state.files.push(entry);
   }
@@ -1034,10 +1436,12 @@ function render(){
     else { const p=document.createElement("div"); p.textContent="Сообщения конвертера (чаще всего это стили Word без аналога в HTML):"; const ul=document.createElement("ul");
       ms.forEach(m=>{ const li=document.createElement("li"); li.textContent=(m.type==="error"?"Ошибка: ":m.type==="info"?"Информация: ":"Предупреждение: ")+m.message; ul.appendChild(li); }); box.append(p,ul); }
     const isMd=cur.result.ext==="md";
-    $("btnDl").textContent = cur.result.images.length ? "Скачать ZIP" : (isMd?"Скачать .md":"Скачать .html");
+    $("btnDl").textContent = (cur.result.images.length||cur.result.notes) ? "Скачать ZIP" : (isMd?"Скачать .md":"Скачать .html");
     $("tabCode").textContent = isMd?"Markdown-код":"HTML-код"; $("pvNote").hidden=!isMd;
+    $("pvHint").hidden=!(cur.result.layout&&cur.result.layout.tables.some(t=>!t.merged&&t.cols>1));
   } else if(cur){ $("frame").srcdoc=""; $("frame").dataset.k=""; $("code").value=cur.status==="err"?cur.error:""; }
   renderStyles(cur);
+  renderLayout(cur);
 }
 function mk(tag,txt,cls){ const e=document.createElement(tag); if(txt!==undefined) e.textContent=txt; if(cls) e.className=cls; return e; }
 function renderStyles(cur){
@@ -1076,23 +1480,89 @@ function renderStyles(cur){
   if(!css) tools.append(mk("span","CSS не создаётся: включите «Перенести оформление Word в CSS» в настройках слева.","dim"));
   box.append(tools);
 }
+function numInput(val,min,max,step,onchange){
+  const i=document.createElement("input"); i.type="number"; i.min=min; i.max=max; i.step=step; i.value=fmtN(val);
+  i.addEventListener("change",()=>{ const v=parseFloat(i.value); if(isFinite(v)) onchange(Math.max(min,Math.min(max,v))); else i.value=fmtN(val); });
+  return i;
+}
+function layEdit(cur){ return state.layout[cur.key]||(state.layout[cur.key]={sec:{},tbl:{}}); }
+function renderLayout(cur){
+  const box=$("layoutBox"); box.textContent="";
+  if(!cur) return;
+  if(!cur.info||!cur.info.layout){ box.append(mk("p","Параметры страниц и таблиц этого файла прочитать не удалось"+(cur.infoErr?": "+cur.infoErr:"")+".","hint")); return; }
+  const R=cur.result&&cur.result.layout;
+  if(!R){ box.append(mk("p",cur.status==="err"?"Макет недоступен из-за ошибки конвертации.":"Идёт конвертация…","hint")); return; }
+  box.append(mk("p","Здесь можно изменить ориентацию отдельных разделов и ширину столбцов таблиц (для увеличения скриншотов). Правки запоминаются в этом браузере по имени и размеру файла и применяются в HTML и Markdown. В Markdown ориентация сохраняется как комментарий и в ширине изображений, повернуть страницу сам Markdown не может; печать в HTML использует заданную ориентацию через @page.","hint"));
+  box.append(mk("h4","Разделы документа"));
+  const lay=layEdit(cur), tb=mk("table",undefined,"sec"), hd=mk("tr");
+  ["Раздел","В документе","Ориентация в результате","Ширина текста","Таблиц"].forEach(h=>hd.append(mk("th",h))); tb.append(hd);
+  R.secs.forEach((S,i)=>{
+    const tr=mk("tr"), sel=document.createElement("select");
+    [["","Как в оригинале"],["portrait","Книжная"],["landscape","Альбомная"]].forEach(([v,l])=>{ const op=mk("option",l); op.value=v; if(v===((lay.sec&&lay.sec[i])||"")) op.selected=true; sel.append(op); });
+    sel.onchange=()=>{ const L=layEdit(cur); L.sec=L.sec||{}; if(!sel.value||sel.value===S.doc) delete L.sec[i]; else L.sec[i]=sel.value; saveLayout(); runAll(); };
+    const td=mk("td"); td.append(sel);
+    tr.append(mk("td",String(S.n)),mk("td",ORIENT_RU[S.doc]+(S.paper?", "+S.paper:""),"dim"),td,mk("td",S.content+" px","dim"),mk("td",String(R.tables.filter(t=>t.sec===i).length),"dim"));
+    tb.append(tr);
+  });
+  box.append(tb);
+  box.append(mk("h4","Таблицы"));
+  if(!R.tables.length) box.append(mk("p","В документе нет таблиц верхнего уровня.","hint"));
+  R.tables.forEach(T=>{
+    const key=cur.key+":"+T.ti, d=document.createElement("details"); d.className="tb"; d.open=state.open.has(key);
+    d.addEventListener("toggle",()=>{ if(d.open) state.open.add(key); else state.open.delete(key); });
+    const sm=mk("summary","Таблица "+(T.ti+1)+" · раздел "+(T.sec+1)+" · "+T.rows+" × "+T.cols+(T.imgs?" · изображений: "+T.imgs:""));
+    sm.append(mk("span",T.src==="edit"?"правка":(T.spec?"из Word":"авто"),"badge")); d.append(sm);
+    const body=mk("div",undefined,"tbody");
+    const spec=T.spec||{w:100,cols:normPct(Array(T.cols).fill(1))};
+    const commit=(w,cols)=>{ const L=layEdit(cur); L.tbl=L.tbl||{}; L.tbl[T.ti]={w:+fmtN(w),cols:cols.map(x=>+fmtN(x))}; saveLayout(); runAll(); };
+    if(!T.spec) body.append(mk("p","Сейчас ширину столбцов определяет браузер. Выберите готовый вариант или задайте значения вручную.","dim"));
+    const wr=mk("div",undefined,"colrow"); wr.append(mk("span","Ширина таблицы, %"),numInput(spec.w,10,100,1,v=>commit(v,spec.cols)),mk("span",""),mk("span",Math.round(spec.w/100*T.content)+" px","dim")); body.append(wr);
+    const bar=mk("div",undefined,"bar"); spec.cols.forEach((c,k)=>{ const sp=mk("span",c>=8?Math.round(c)+"%":""); sp.style.width=c+"%"; sp.title="Столбец "+(k+1)+": "+fmtN(c)+"%"; bar.append(sp); }); body.append(bar);
+    spec.cols.forEach((c,k)=>{
+      const row=mk("div",undefined,"colrow");
+      const rg=document.createElement("input"); rg.type="range"; rg.min=3; rg.max=100-3*(T.cols-1); rg.step=1; rg.value=Math.round(c);
+      rg.addEventListener("change",()=>commit(spec.w,setCol(spec.cols,k,rg.value)));
+      row.append(mk("span","Столбец "+(k+1)),numInput(c,3,100-3*(T.cols-1),0.5,v=>commit(spec.w,setCol(spec.cols,k,v))),rg,mk("span","≈ "+Math.round(spec.w/100*T.content*c/100)+" px","dim"));
+      body.append(row);
+    });
+    const acts=mk("div",undefined,"acts");
+    const bo=mk("button","Как в оригинале"), be=mk("button","Равные"), bf=mk("button","Подогнать под скриншоты"), br=mk("button","Сбросить правки");
+    [bo,be,bf,br].forEach(b=>b.className="small");
+    bo.disabled=!T.orig; bo.onclick=()=>commit(T.orig.w,T.orig.cols);
+    be.onclick=()=>commit(spec.w,normPct(Array(T.cols).fill(1)));
+    bf.disabled=!T.imgW.some(x=>x>0); bf.title="Столбцы с крупными изображениями получают основную ширину"; bf.onclick=()=>commit(100,fitCols(T));
+    br.disabled=T.src!=="edit"; br.onclick=()=>{ const L=layEdit(cur); delete L.tbl[T.ti]; saveLayout(); runAll(); };
+    acts.append(bo,be,bf,br); body.append(acts);
+    if(T.merged) body.append(mk("p","В таблице есть объединённые ячейки: границы столбцов в предпросмотре перетаскивать нельзя, ширины задаются здесь.","dim"));
+    d.append(body); box.append(d);
+  });
+}
+window.addEventListener("message",e=>{
+  const d=e.data; if(!d||d.dx!=="cols"||e.source!==$("frame").contentWindow) return;
+  const cur=state.files[state.sel], R=cur&&cur.result&&cur.result.layout, T=R&&R.tables.find(x=>x.ti===d.ti);
+  if(!T||!Array.isArray(d.cols)||d.cols.length!==T.cols||!d.cols.every(x=>typeof x==="number"&&isFinite(x)&&x>0)||!(d.w>=10&&d.w<=100)) return;
+  const L=layEdit(cur); L.tbl=L.tbl||{}; L.tbl[T.ti]={w:+fmtN(d.w),cols:normPct(d.cols)}; cur.pvY=+d.y||0; saveLayout(); runAll();
+});
+function zipEntries(e,prefix){
+  const r=e.result, enc=new TextEncoder();
+  const main=r.notes?r.notes.map(n=>({name:prefix+n.name,data:enc.encode(n.text)})):[{name:prefix+e.base+"."+r.ext,data:enc.encode(r.html)}];
+  return main.concat(r.images.map(im=>({name:prefix+"images/"+im.name,data:b64ToU8(im.b64)})));
+}
 function downloadOne(e){
   const r=e.result;
-  if(r.images.length){
-    const enc=new TextEncoder();
-    const entries=[{name:e.base+"."+r.ext,data:enc.encode(r.html)}].concat(r.images.map(im=>({name:"images/"+im.name,data:b64ToU8(im.b64)})));
-    download(makeZip(entries),e.base+".zip");
+  if(r.images.length||r.notes){
+    download(makeZip(zipEntries(e,r.notes?e.base+"/":"")),e.base+".zip");
   } else download(new Blob([r.html],{type:(r.ext==="md"?"text/markdown":"text/html")+";charset=utf-8"}),e.base+"."+r.ext);
 }
 function downloadAll(){
   const enc=new TextEncoder(), entries=[], used=new Set();
   state.files.filter(e=>e.status==="ok").forEach(e=>{
     let b=e.base, i=2; while(used.has(b)) b=e.base+"-"+(i++); used.add(b);
-    const r=e.result, folder=r.images.length;
-    entries.push({name:(folder?b+"/":"")+b+"."+r.ext,data:enc.encode(r.html)});
-    r.images.forEach(im=>entries.push({name:b+"/images/"+im.name,data:b64ToU8(im.b64)}));
+    const r=e.result;
+    if(r.images.length||r.notes) entries.push(...zipEntries(e,b+"/"));
+    else entries.push({name:b+"."+r.ext,data:enc.encode(r.html)});
   });
-  if(entries.length===1 && !state.files.some(e=>e.result&&e.result.images.length)) { downloadOne(state.files.find(e=>e.status==="ok")); return; }
+  if(entries.length===1 && !state.files.some(e=>e.result&&(e.result.images.length||e.result.notes))) { downloadOne(state.files.find(e=>e.status==="ok")); return; }
   download(makeZip(entries),"html-export.zip");
 }
 
@@ -1123,7 +1593,7 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
 });
 
 loadOpts(); updateDisabled(); render();
-window.__docx2html={convert,getOpts,addFiles,state,toMarkdown}; // для отладки
+window.__docx2html={convert,getOpts,addFiles,state,toMarkdown,layoutPass}; // для отладки
 })();
 </script>
 </body>
