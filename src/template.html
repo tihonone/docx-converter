@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOCX → HTML / Markdown конвертер</title>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--fg:#1c2128;--mut:#667085;--bd:#d9dde3;--acc:#2563eb;--acc-fg:#fff;
+  --ok:#157f3b;--warn:#a15c00;--err:#b42318;--soft:#eef2ff;--code:#f1f3f6;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14171c;--panel:#1c2028;--fg:#e6e9ee;--mut:#98a2b3;--bd:#2f3541;--acc:#4f8cff;--acc-fg:#0b1220;
+    --ok:#4ade80;--warn:#fbbf24;--err:#f87171;--soft:#232a3a;--code:#242933}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 20px;border-bottom:1px solid var(--bd);background:var(--panel);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}
+header span{color:var(--mut);font-size:13px}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:16px;max-width:1500px;margin:0 auto}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--bd);border-radius:10px}
+aside.card{padding:4px 0;align-self:start}
+aside .presets{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--bd)}
+details.grp{border-bottom:1px solid var(--bd)}
+details.grp:last-of-type{border-bottom:0}
+details.grp>summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::after{content:"▾";color:var(--mut)}
+details.grp[open]>summary::after{content:"▴"}
+.grp .body{padding:2px 14px 12px;display:grid;gap:9px}
+label.row{display:grid;gap:3px}
+label.row>span{color:var(--mut);font-size:12px}
+label.chk{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+label.chk input{margin-top:3px}
+label.chk small{display:block;color:var(--mut);font-size:12px}
+select,textarea,button,input[type=text]{font:inherit;color:inherit}
+select,textarea{width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--panel)}
+textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
+select:disabled,input:disabled{opacity:.5}
+button{padding:6px 12px;border:1px solid var(--bd);border-radius:6px;background:var(--panel);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+button.small{padding:3px 9px;font-size:12px}
+main{display:grid;gap:16px;min-width:0;align-content:start}
+#drop{border:2px dashed var(--bd);border-radius:10px;padding:26px 16px;text-align:center;background:var(--panel);cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--acc);background:var(--soft)}
+#drop b{display:block;font-size:15px;margin-bottom:4px}
+#drop span{color:var(--mut)}
+.files{padding:0;overflow:hidden}
+.files .head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 14px;border-bottom:1px solid var(--bd);align-items:center;cursor:pointer}
+.file:last-child{border-bottom:0}
+.file.sel{background:var(--soft)}
+.file .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file .meta{font-size:12px;color:var(--mut)}
+.file .meta .ok{color:var(--ok)} .file .meta .warn{color:var(--warn)} .file .meta .err{color:var(--err)}
+.file .acts{display:flex;gap:6px}
+.empty{padding:18px 14px;color:var(--mut)}
+.viewer{overflow:hidden}
+.tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--bd);align-items:flex-end;flex-wrap:wrap}
+.tab{border:1px solid transparent;border-bottom:0;border-radius:6px 6px 0 0;padding:6px 14px;background:none;cursor:pointer;color:var(--mut)}
+.tab.on{background:var(--panel);border-color:var(--bd);color:var(--fg);font-weight:600;margin-bottom:-1px;border-bottom:1px solid var(--panel)}
+.tabs .sp{flex:1}
+.tabs .tools{display:flex;gap:6px;padding-bottom:6px}
+.pane{display:none}.pane.on{display:block}
+#frame{width:100%;height:620px;border:0;background:#fff;display:block;resize:vertical}
+#code{height:620px;border:0;border-radius:0;font-size:12px;display:block;background:var(--code)}
+#msgs{padding:12px 14px;font-size:13px}
+#msgs ul{margin:6px 0 0;padding-left:18px}
+.note{color:var(--mut);font-size:12px;padding:0 4px}
+#stylesBox{padding:12px 14px;font-size:13px}
+#stylesBox .hint{color:var(--mut);margin:0 0 10px}
+#stylesBox table{width:100%;border-collapse:collapse}
+#stylesBox th,#stylesBox td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:top}
+#stylesBox th{color:var(--mut);font-weight:600;font-size:12px}
+#stylesBox td select{padding:3px 6px;min-width:150px}
+#stylesBox .sw{display:inline-block;width:10px;height:10px;border:1px solid var(--bd);border-radius:2px;vertical-align:-1px;margin-right:3px}
+#stylesBox .tools2{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+#stylesBox .dim{color:var(--mut)}
+#stylesBox code{background:var(--code);padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1>DOCX → HTML / Markdown</h1>
+  <span>Работает полностью офлайн в браузере: файлы никуда не отправляются. Поддерживается только формат .docx.</span>
+</header>
+
+<div class="layout">
+<aside class="card" id="settings">
+  <div class="presets">
+    <button class="small" data-preset="clean" title="Фрагмент без стилей для вставки в CMS или базу знаний">Пресет: чистый фрагмент</button>
+    <button class="small" data-preset="page" title="Самостоятельная страница со стилями и оглавлением">Пресет: готовая страница</button>
+  </div>
+
+  <details class="grp" open>
+    <summary>Формат вывода</summary>
+    <div class="body">
+      <label class="row"><span>Формат результата</span>
+        <select id="o_out">
+          <option value="html">HTML</option>
+          <option value="md">Markdown (.md)</option>
+        </select></label>
+      <label class="row"><span>Вид результата</span>
+        <select id="o_mode">
+          <option value="full">Полная HTML-страница</option>
+          <option value="fragment">Только фрагмент (содержимое)</option>
+        </select></label>
+      <label class="row"><span>Встроенный CSS-стиль</span>
+        <select id="o_theme">
+          <option value="auto">Минимальный, светлая/тёмная тема</option>
+          <option value="minimal">Минимальный, светлый</option>
+          <option value="document">Документ (с засечками)</option>
+          <option value="none">Без стилей</option>
+        </select></label>
+      <label class="row"><span>Язык документа (lang)</span>
+        <select id="o_lang">
+          <option value="ru">ru — русский</option>
+          <option value="en">en — английский</option>
+          <option value="et">et — эстонский</option>
+          <option value="">не указывать</option>
+        </select></label>
+      <label class="row"><span>Заголовок страницы (title)</span>
+        <select id="o_title">
+          <option value="heading">Первый заголовок, иначе имя файла</option>
+          <option value="file">Имя файла</option>
+        </select></label>
+      <label class="row"><span>Обёртка содержимого</span>
+        <select id="o_container">
+          <option value="article">&lt;article&gt;</option>
+          <option value="div">&lt;div&gt;</option>
+          <option value="none">Без обёртки</option>
+        </select></label>
+      <label class="row"><span>Форматирование кода</span>
+        <select id="o_format">
+          <option value="pretty">С отступами (читаемый)</option>
+          <option value="compact">Сжатый (в одну строку)</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="o_links"><span>Внешние ссылки в новой вкладке<small>target="_blank" rel="noopener noreferrer"</small></span></label>
+    </div>
+  </details>
+
+  <details class="grp" open>
+    <summary>Markdown</summary>
+    <div class="body">
+      <label class="row"><span>Заголовки</span>
+        <select id="md_heading">
+          <option value="atx"># Решётки (ATX)</option>
+          <option value="setext">Подчёркивание для H1 и H2 (Setext)</option>
+        </select></label>
+      <label class="row"><span>Маркер списков</span>
+        <select id="md_bullet"><option value="-">- дефис</option><option value="*">* звёздочка</option><option value="+">+ плюс</option></select></label>
+      <label class="row"><span>Выделение</span>
+        <select id="md_emph"><option value="*">*курсив* и **жирный**</option><option value="_">_курсив_ и __жирный__</option></select></label>
+      <label class="row"><span>Таблицы</span>
+        <select id="md_tables">
+          <option value="gfm">Таблицы GFM (сложные — как HTML)</option>
+          <option value="html">Всегда HTML-таблицы</option>
+        </select></label>
+      <label class="row"><span>Подчёркивание, выделение цветом, верхний и нижний индекс</span>
+        <select id="md_html">
+          <option value="keep">Оставить как HTML-теги (&lt;u&gt;, &lt;mark&gt;, &lt;sup&gt;, &lt;sub&gt;)</option>
+          <option value="strip">Убрать теги, оставить текст</option>
+        </select></label>
+      <label class="row"><span>Ограждение блоков кода</span>
+        <select id="md_fence"><option value="`">```</option><option value="~">~~~</option></select></label>
+      <label class="chk"><input type="checkbox" id="md_front"><span>Блок YAML front matter<small>title, lang, source — для Jekyll, Hugo, Obsidian и подобных</small></span></label>
+    </div>
+  </details>
+
+  <details class="grp" open>
+    <summary>Структура</summary>
+    <div class="body">
+      <label class="row"><span>Уровень заголовков</span>
+        <select id="s_shift">
+          <option value="0">Как в документе (H1 → h1)</option>
+          <option value="1">Сдвинуть на 1 вниз (H1 → h2)</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="s_ids" checked><span>Якоря у заголовков<small>добавляет id для ссылок на разделы</small></span></label>
+      <label class="chk"><input type="checkbox" id="s_toc"><span>Оглавление из заголовков<small>вложенный список со ссылками на якоря</small></span></label>
+      <label class="chk"><input type="checkbox" id="s_titleh1" checked><span>Стиль «Название» (Title) как &lt;h1&gt;</span></label>
+      <label class="chk"><input type="checkbox" id="s_empty"><span>Сохранять пустые абзацы</span></label>
+      <label class="row"><span>Сноски</span>
+        <select id="s_footnotes">
+          <option value="keep">Сохранять</option>
+          <option value="remove">Удалить сноски и ссылки на них</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="s_comments"><span>Включить комментарии Word<small>добавляются списком в конце</small></span></label>
+      <label class="chk"><input type="checkbox" id="s_pagebreak"><span>Разрыв страницы → &lt;hr&gt;</span></label>
+      <label class="chk"><input type="checkbox" id="s_underline"><span>Подчёркивание → &lt;u&gt;</span></label>
+      <label class="chk"><input type="checkbox" id="s_highlight"><span>Выделение цветом → &lt;mark&gt;</span></label>
+      <label class="row"><span>Зачёркнутый текст</span>
+        <select id="s_strike">
+          <option value="s">&lt;s&gt;</option>
+          <option value="del">&lt;del&gt;</option>
+          <option value="ignore">Игнорировать</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="s_tborder" checked><span>Рамки у таблиц<small>в странице — CSS, во фрагменте — border="1"</small></span></label>
+      <label class="chk"><input type="checkbox" id="s_thead"><span>Первая строка таблицы — заголовок (&lt;th&gt;)</span></label>
+      <label class="chk"><input type="checkbox" id="s_defmap" checked><span>Стандартные правила стилей Mammoth<small>Heading 1 → h1, списки, цитаты и т. д.</small></span></label>
+      <label class="row"><span>Свои правила стилей (по одному в строке)</span>
+        <textarea id="s_custom" rows="3" spellcheck="false" placeholder="p[style-name='Заметка'] => div.note:fresh"></textarea></label>
+    </div>
+  </details>
+
+  <details class="grp" open>
+    <summary>Изображения</summary>
+    <div class="body">
+      <label class="row"><span>Способ вывода</span>
+        <select id="i_mode">
+          <option value="embed">Встроить в HTML (base64)</option>
+          <option value="files">Вынести в файлы (ZIP с папкой images/)</option>
+          <option value="omit">Не включать</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="i_alt" checked><span>Сохранять альтернативный текст (alt)</span></label>
+      <label class="chk"><input type="checkbox" id="i_altempty" checked><span>Добавлять пустой alt, если его нет<small>для валидного HTML и доступности</small></span></label>
+      <label class="chk"><input type="checkbox" id="i_resp" checked><span>Адаптивная ширина<small>max-width: 100%; height: auto</small></span></label>
+      <label class="chk"><input type="checkbox" id="i_lazy"><span>Ленивая загрузка (loading="lazy")</span></label>
+    </div>
+  </details>
+
+  <details class="grp" open>
+    <summary>Стили документа</summary>
+    <div class="body">
+      <label class="chk"><input type="checkbox" id="c_enable"><span>Перенести оформление Word в CSS<small>читает стили из самого .docx; прямое форматирование текста не переносится</small></span></label>
+      <label class="chk"><input type="checkbox" id="c_fonts" checked><span>Шрифты и размеры</span></label>
+      <label class="chk"><input type="checkbox" id="c_colors" checked><span>Цвета текста и заливки</span></label>
+      <label class="chk"><input type="checkbox" id="c_text" checked><span>Начертание (жирный, курсив, подчёркивание, регистр)</span></label>
+      <label class="chk"><input type="checkbox" id="c_para" checked><span>Абзацы: выравнивание, отступы, интервалы, рамки</span></label>
+      <label class="chk"><input type="checkbox" id="c_tables" checked><span>Таблицы: рамки, поля, шапка</span></label>
+      <label class="chk"><input type="checkbox" id="c_width"><span>Ширина текста как у страницы Word</span></label>
+      <label class="row"><span>Единицы измерения</span>
+        <select id="c_units">
+          <option value="pt">Абсолютные (pt) — ближе к Word</option>
+          <option value="rem">Относительные (rem) — масштабируются</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="m_classes"><span>Неизвестные стили Word сохранять как CSS-классы<small>включается автоматически при переносе оформления; сопоставление стилей — на вкладке «Стили»</small></span></label>
+    </div>
+  </details>
+</aside>
+
+<main>
+  <div id="drop" tabindex="0" role="button" aria-label="Выбрать файлы DOCX">
+    <b>Перетащите .docx сюда или нажмите для выбора</b>
+    <span>Можно выбрать несколько файлов. Настройки слева применяются сразу.</span>
+    <input type="file" id="picker" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+  </div>
+
+  <section class="card files" id="filesCard" hidden>
+    <div class="head">
+      <strong id="filesTitle">Файлы</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button id="btnAll" class="primary small" disabled>Скачать всё (ZIP)</button>
+        <button id="btnClear" class="small">Очистить</button>
+      </div>
+    </div>
+    <div id="fileList"></div>
+  </section>
+
+  <section class="card viewer" id="viewer" hidden>
+    <div class="tabs">
+      <button class="tab on" data-tab="preview">Предпросмотр</button>
+      <button class="tab" data-tab="code" id="tabCode">HTML-код</button>
+      <button class="tab" data-tab="msgs">Замечания <span id="msgCount"></span></button>
+      <button class="tab" data-tab="styles">Стили</button>
+      <span class="sp"></span>
+      <div class="tools">
+        <button class="small" id="btnCopy">Копировать код</button>
+        <button class="small primary" id="btnDl">Скачать</button>
+      </div>
+    </div>
+    <div class="pane on" id="pane-preview"><p class="note" id="pvNote" hidden style="padding:8px 14px 0">Предпросмотр показывает то же содержимое в виде HTML. Сам Markdown — на вкладке «Markdown-код».</p><iframe id="frame" sandbox="" title="Предпросмотр"></iframe></div>
+    <div class="pane" id="pane-code"><textarea id="code" readonly spellcheck="false"></textarea></div>
+    <div class="pane" id="pane-msgs"><div id="msgs"></div></div>
+    <div class="pane" id="pane-styles"><div id="stylesBox"></div></div>
+  </section>
+  <p class="note">Конвертация выполняется библиотекой Mammoth (BSD-2-Clause), встроенной в этот файл. Mammoth строит семантический HTML по стилям Word. Оформление (шрифты, цвета, отступы) переносится отдельно — в группе «Стили документа» — и только из стилей Word, а не из прямого форматирования. Для лучшего результата размечайте документ стилями заголовков и списков.</p>
+</main>
+</div>
+
+<script>
+/*MAMMOTH*/
+</script>
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+/* ---------- настройки ---------- */
+const CTRL = ["o_mode","o_theme","o_lang","o_title","o_container","o_format","o_links",
+  "s_shift","s_ids","s_toc","s_titleh1","s_empty","s_footnotes","s_comments","s_pagebreak","s_underline","s_highlight","s_strike","s_tborder","s_thead","s_defmap","s_custom",
+  "i_mode","i_alt","i_altempty","i_resp","i_lazy",
+  "c_enable","c_fonts","c_colors","c_text","c_para","c_tables","c_width","c_units","m_classes",
+  "o_out","md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front"];
+const DEFAULTS = {};
+CTRL.forEach(id => { const el=$(id); DEFAULTS[id] = el.type==="checkbox" ? el.checked : el.value; });
+const PRESETS = {
+  clean: {o_mode:"fragment",o_container:"none",o_format:"pretty",s_toc:false,s_ids:true,s_shift:"0",i_mode:"embed",s_tborder:true,i_resp:true},
+  page:  {o_mode:"full",o_theme:"auto",o_container:"article",o_format:"pretty",s_toc:true,s_ids:true,s_shift:"0",i_mode:"embed",s_tborder:true,i_resp:true}
+};
+function setVal(id,v){ const el=$(id); if(el.type==="checkbox") el.checked=!!v; else el.value=v; }
+function getOpts(){
+  const o={};
+  CTRL.forEach(id => { const el=$(id); o[id] = el.type==="checkbox" ? el.checked : el.value; });
+  return o;
+}
+function saveOpts(){ try{ localStorage.setItem("docx2html.opts", JSON.stringify(getOpts())); }catch(e){} }
+function loadOpts(){
+  try{
+    const s = JSON.parse(localStorage.getItem("docx2html.opts")||"null");
+    if(s) CTRL.forEach(id => { if(id in s) setVal(id,s[id]); });
+  }catch(e){}
+}
+function updateDisabled(){
+  const md = $("o_out").value==="md";
+  const full = $("o_mode").value==="full";
+  ["o_theme","o_title","o_lang"].forEach(id => $(id).disabled = md || !full);
+  if(md){ const f=$("md_front").checked; $("o_lang").disabled=!f; $("o_title").disabled=true; }
+  ["o_mode","o_container","o_format","o_links","s_ids","s_tborder","s_thead","i_resp","i_lazy","c_enable","m_classes"].forEach(id => $(id).disabled = md);
+  const on = $("c_enable").checked && !md;
+  ["c_fonts","c_colors","c_text","c_para","c_tables","c_width","c_units"].forEach(id => $(id).disabled = md || !on);
+  if(!md) $("m_classes").disabled = $("c_enable").checked;
+  ["md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front"].forEach(id => $(id).disabled = !md);
+}
+
+/* ---------- ZIP (без сжатия) ---------- */
+const CRC_T = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c = CRC_T[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function makeZip(entries){
+  const enc = new TextEncoder(), chunks=[], central=[]; let offset=0;
+  const d=new Date(); const time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  const date=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const e of entries){
+    const name=enc.encode(e.name), data=e.data, crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,0,true);
+    lh.setUint16(10,time,true); lh.setUint16(12,date,true); lh.setUint32(14,crc,true);
+    lh.setUint32(18,data.length,true); lh.setUint32(22,data.length,true); lh.setUint16(26,name.length,true); lh.setUint16(28,0,true);
+    chunks.push(new Uint8Array(lh.buffer),name,data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(10,0,true);
+    ch.setUint16(12,time,true); ch.setUint16(14,date,true); ch.setUint32(16,crc,true);
+    ch.setUint32(20,data.length,true); ch.setUint32(24,data.length,true); ch.setUint16(28,name.length,true);
+    ch.setUint32(42,offset,true);
+    central.push(new Uint8Array(ch.buffer),name);
+    offset += 30+name.length+data.length;
+  }
+  let cdSize=0; central.forEach(c=>cdSize+=c.length);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,entries.length,true); end.setUint16(10,entries.length,true);
+  end.setUint32(12,cdSize,true); end.setUint32(16,offset,true);
+  return new Blob([...chunks,...central,new Uint8Array(end.buffer)],{type:"application/zip"});
+}
+function b64ToU8(b64){ const bin=atob(b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+function download(blob,name){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+/* ---------- темы CSS ---------- */
+const VARS_LIGHT = "--fg:#1f2328;--bg:#ffffff;--bd:#d0d7de;--mut:#57606a;--code:#f6f8fa;--link:#0969da;";
+const VARS_DARK  = "--fg:#e6edf3;--bg:#0d1117;--bd:#30363d;--mut:#8b949e;--code:#161b22;--link:#58a6ff;";
+function themeCss(name){
+  if(name==="none") return "";
+  const base = [
+    "body{margin:2rem auto;padding:0 1rem;max-width:"+(name==="document"?"42rem":"48rem")+";background:var(--bg);color:var(--fg);" +
+      (name==="document" ? "font:18px/1.7 Georgia,'Times New Roman',serif;" : "font:16px/1.65 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;") + "}",
+    "h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.6em 0 .6em}",
+    "h1{font-size:2em}h2{font-size:1.5em}h3{font-size:1.25em}",
+    "a{color:var(--link)}",
+    "img{vertical-align:middle}",
+    "blockquote{margin:1em 0;padding:0 1em;border-left:4px solid var(--bd);color:var(--mut)}",
+    "pre,code{font-family:ui-monospace,Consolas,monospace;background:var(--code)}",
+    "pre{padding:.8em 1em;overflow:auto}",
+    "th{background:var(--code)}",
+    "hr{border:0;border-top:1px solid var(--bd);margin:2em 0}",
+    "mark{padding:0 .15em}",
+    ".toc{border:1px solid var(--bd);border-radius:6px;padding:.4em 1.2em;margin:1.5em 0}",
+    ".toc-title{font-weight:700;margin:.4em 0}",
+    ".toc ul{margin:.2em 0;padding-left:1.2em}"
+  ];
+  const root = ":root{" + (name==="auto" ? VARS_LIGHT : VARS_LIGHT) + "}";
+  const dark = name==="auto" ? "@media (prefers-color-scheme:dark){:root{"+VARS_DARK+"}}" : "";
+  return [root, dark, ...base].filter(Boolean);
+}
+
+/* ---------- форматирование HTML ---------- */
+const BLOCK = new Set(["address","article","aside","blockquote","caption","dd","div","dl","dt","figure","figcaption","h1","h2","h3","h4","h5","h6","hr","li","nav","ol","p","pre","section","table","tbody","td","tfoot","th","thead","tr","ul"]);
+function openTagOf(el){ const s=el.cloneNode(false).outerHTML; return s.slice(0,s.lastIndexOf("</")); }
+function hasBlockChild(el){ for(const c of el.children) if(BLOCK.has(c.tagName.toLowerCase())) return true; return false; }
+function serializeChildren(parent,depth,out){
+  let buf="";
+  const ind="  ".repeat(depth);
+  const flush=()=>{ const t=buf.replace(/^\s+|\s+$/g,""); if(t) out.push(ind+t); buf=""; };
+  for(const n of parent.childNodes){
+    if(n.nodeType===3){ buf+=esc(n.nodeValue).replace(/&quot;/g,'"'); }
+    else if(n.nodeType===1){
+      const tag=n.tagName.toLowerCase();
+      if(BLOCK.has(tag)){
+        flush();
+        if(tag==="pre"||tag==="hr"||!hasBlockChild(n)) out.push(ind+n.outerHTML);
+        else { out.push(ind+openTagOf(n)); serializeChildren(n,depth+1,out); out.push(ind+"</"+tag+">"); }
+      } else buf+=n.outerHTML;
+    }
+  }
+  flush();
+}
+
+/* ---------- чтение стилей из docx ---------- */
+const W="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const A_NS="http://schemas.openxmlformats.org/drawingml/2006/main";
+const kids=(el,n)=>el?[...el.children].filter(c=>c.localName===n&&c.namespaceURI===W):[];
+const kid=(el,n)=>kids(el,n)[0]||null;
+const wa=(el,n)=>el?(el.getAttributeNS(W,n)||null):null;
+const bool=el=>{ if(!el) return undefined; const v=wa(el,"val"); return !(v==="0"||v==="false"||v==="off"||v==="none"); };
+const hex=v=>(v&&/^[0-9a-f]{6}$/i.test(v))?"#"+v.toLowerCase():undefined;
+const tw=v=>{ const n=parseInt(v,10); return isNaN(n)?undefined:n/20; };
+const r3=x=>+(+x).toFixed(3);
+
+async function openZip(buf){
+  const u8=new Uint8Array(buf), dv=new DataView(buf), dec=new TextDecoder();
+  let i=u8.length-22; while(i>=0&&dv.getUint32(i,true)!==0x06054b50) i--;
+  if(i<0) throw new Error("файл не похож на .docx (ZIP)");
+  const cnt=dv.getUint16(i+10,true); let p=dv.getUint32(i+16,true); const ents=new Map();
+  for(let k=0;k<cnt;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const nl=dv.getUint16(p+28,true), el=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true);
+    ents.set(dec.decode(u8.subarray(p+46,p+46+nl)),{method:dv.getUint16(p+10,true),csize:dv.getUint32(p+20,true),off:dv.getUint32(p+42,true)});
+    p+=46+nl+el+cl;
+  }
+  return { async text(n){
+    const e=ents.get(n); if(!e) return null;
+    const nl=dv.getUint16(e.off+26,true), el=dv.getUint16(e.off+28,true), s=e.off+30+nl+el;
+    let data=u8.subarray(s,s+e.csize);
+    if(e.method===8){
+      if(typeof DecompressionStream==="undefined") throw new Error("браузер не умеет распаковывать ZIP (нужен Chrome 80+, Firefox 113+ или Safari 16.4+)");
+      data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    } else if(e.method!==0) throw new Error("неподдерживаемый метод сжатия в ZIP");
+    return dec.decode(data);
+  }};
+}
+function parseXml(txt){
+  const d=new DOMParser().parseFromString(txt,"application/xml");
+  if(d.getElementsByTagName("parsererror").length) throw new Error("повреждённый XML внутри .docx");
+  return d;
+}
+function parseBorder(el){
+  if(!el) return undefined;
+  const v=wa(el,"val"); if(!v||v==="nil"||v==="none") return null;
+  const sz=parseInt(wa(el,"sz")||"4",10)/8;
+  return {w:Math.max(sz,0.5),c:hex(wa(el,"color"))||"#000000",style:v==="double"?"double":v==="dashed"||v==="dotDash"?"dashed":v==="dotted"?"dotted":"solid",space:parseInt(wa(el,"space")||"0",10)||0};
+}
+function parseRPr(rPr,theme){
+  const o={}; if(!rPr) return o;
+  const rf=kid(rPr,"rFonts");
+  if(rf){ let f=wa(rf,"ascii")||wa(rf,"hAnsi"); if(!f){ const t=wa(rf,"asciiTheme")||wa(rf,"hAnsiTheme"); if(t) f=/^major/i.test(t)?theme.major:theme.minor; } if(f) o.font=f; }
+  const sz=kid(rPr,"sz"); if(sz&&wa(sz,"val")) o.size=parseInt(wa(sz,"val"),10)/2;
+  const col=kid(rPr,"color"); if(col){ const c=hex(wa(col,"val")); if(c) o.color=c; }
+  [["b","b"],["i","i"],["caps","caps"],["smallCaps","smallCaps"],["strike","strike"]].forEach(([n,k])=>{ const v=bool(kid(rPr,n)); if(v!==undefined) o[k]=v; });
+  const u=kid(rPr,"u"); if(u) o.u=wa(u,"val")!=="none";
+  const shd=kid(rPr,"shd"); if(shd){ const c=hex(wa(shd,"fill")); if(c) o.rbg=c; }
+  return o;
+}
+function parsePPr(pPr){
+  const o={}; if(!pPr) return o;
+  const jc=kid(pPr,"jc"); if(jc){ const m={left:"left",start:"left",center:"center",right:"right",end:"right",both:"justify",distribute:"justify"}[wa(jc,"val")]; if(m) o.jc=m; }
+  const sp=kid(pPr,"spacing");
+  if(sp){ const b=tw(wa(sp,"before")), a=tw(wa(sp,"after")); if(b!==undefined) o.before=b; if(a!==undefined) o.after=a;
+    const ln=parseInt(wa(sp,"line"),10); if(!isNaN(ln)) o.line={v:ln,rule:wa(sp,"lineRule")||"auto"}; }
+  const ind=kid(pPr,"ind");
+  if(ind){ const l=tw(wa(ind,"left")||wa(ind,"start")), r=tw(wa(ind,"right")||wa(ind,"end")), fl=tw(wa(ind,"firstLine")), hg=tw(wa(ind,"hanging"));
+    if(l!==undefined) o.left=l; if(r!==undefined) o.right=r; if(hg) o.first=-hg; else if(fl!==undefined) o.first=fl; }
+  const shd=kid(pPr,"shd"); if(shd){ const c=hex(wa(shd,"fill")); if(c) o.pbg=c; }
+  const pb=kid(pPr,"pBdr");
+  if(pb){ const b={}; ["top","left","bottom","right"].forEach(s=>{ const x=parseBorder(kid(pb,s)); if(x) b[s]=x; }); if(Object.keys(b).length) o.borders=b; }
+  if(kid(pPr,"numPr")) o.numbered=true;
+  return o;
+}
+function parseTblPr(tp){
+  const o={}; if(!tp) return o;
+  const tb=kid(tp,"tblBorders");
+  if(tb){ o.borders={}; ["top","left","bottom","right","insideH","insideV"].forEach(s=>{ const x=parseBorder(kid(tb,s)); if(x!==undefined) o.borders[s]=x; }); }
+  const cm=kid(tp,"tblCellMar");
+  if(cm){ o.mar={}; ["top","left","bottom","right"].forEach(s=>{ const e=kid(cm,s); if(e){ const v=tw(wa(e,"w")); if(v!==undefined) o.mar[s]=v; } }); }
+  return o;
+}
+async function readDocxInfo(buf){
+  const z=await openZip(buf);
+  const sx=await z.text("word/styles.xml"), dx=await z.text("word/document.xml"), tx=await z.text("word/theme/theme1.xml");
+  if(!dx) throw new Error("в архиве нет word/document.xml");
+  const theme={major:null,minor:null};
+  if(tx){ const td=parseXml(tx); const f=t=>{ const e=td.getElementsByTagNameNS(A_NS,t)[0]; const l=e&&e.getElementsByTagNameNS(A_NS,"latin")[0]; return l?l.getAttribute("typeface"):null; }; theme.major=f("majorFont"); theme.minor=f("minorFont"); }
+  const styles=new Map(); let docR={}, docP={}, defPara="Normal";
+  if(sx){
+    const sd=parseXml(sx);
+    const dd=sd.getElementsByTagNameNS(W,"docDefaults")[0];
+    if(dd){ docR=parseRPr(kid(kid(dd,"rPrDefault"),"rPr"),theme); docP=parsePPr(kid(kid(dd,"pPrDefault"),"pPr")); }
+    for(const s of sd.getElementsByTagNameNS(W,"style")){
+      const id=wa(s,"styleId"); if(!id) continue;
+      const st={id,type:wa(s,"type"),name:wa(kid(s,"name"),"val")||id,basedOn:wa(kid(s,"basedOn"),"val"),
+        def:["1","true","on"].includes(wa(s,"default")),r:parseRPr(kid(s,"rPr"),theme),p:parsePPr(kid(s,"pPr")),tbl:parseTblPr(kid(s,"tblPr")),tsp:{}};
+      for(const sp of kids(s,"tblStylePr")){ const shd=kid(kid(sp,"tcPr"),"shd"); st.tsp[wa(sp,"type")]={r:parseRPr(kid(sp,"rPr"),theme),bg:shd?hex(wa(shd,"fill")):undefined}; }
+      styles.set(id,st);
+      if(st.type==="paragraph"&&st.def) defPara=id;
+    }
+  }
+  const chain=id=>{ const a=[], seen=new Set(); let s=styles.get(id); while(s&&!seen.has(s.id)){ seen.add(s.id); a.unshift(s); s=s.basedOn?styles.get(s.basedOn):null; } return a; };
+  const clean=o=>{ const r={}; Object.keys(o).forEach(k=>{ if(o[k]!==undefined) r[k]=o[k]; }); return r; };
+  const effPara=id=>Object.assign({},clean(docR),clean(docP),...chain(id).map(s=>Object.assign({},clean(s.r),clean(s.p))));
+  const effChar=id=>Object.assign({},...chain(id).map(s=>clean(s.r)));
+  const effTable=id=>{ const o={borders:{},mar:{},firstRow:null,p:{},r:{}};
+    chain(id).forEach(s=>{ Object.assign(o.borders,s.tbl.borders||{}); Object.assign(o.mar,s.tbl.mar||{}); Object.assign(o.p,clean(s.p)); Object.assign(o.r,clean(s.r)); if(s.tsp.firstRow) o.firstRow=s.tsp.firstRow; }); return o; };
+  // использование стилей в документе
+  const dd2=parseXml(dx), cnt={p:{},r:{},t:{}}, numbered={};
+  for(const p of dd2.getElementsByTagNameNS(W,"p")){ const pp=kid(p,"pPr"), ps=pp&&kid(pp,"pStyle"); const id=ps?wa(ps,"val"):defPara; cnt.p[id]=(cnt.p[id]||0)+1; if(pp&&kid(pp,"numPr")) numbered[id]=true; }
+  for(const r of dd2.getElementsByTagNameNS(W,"r")){ const rp=kid(r,"rPr"), rs=rp&&kid(rp,"rStyle"); if(rs){ const id=wa(rs,"val"); cnt.r[id]=(cnt.r[id]||0)+1; } }
+  for(const t of dd2.getElementsByTagNameNS(W,"tbl")){ const tp=kid(t,"tblPr"), ts=tp&&kid(tp,"tblStyle"); if(ts){ const id=wa(ts,"val"); cnt.t[id]=(cnt.t[id]||0)+1; } }
+  const used=[];
+  [["p","paragraph"],["r","character"],["t","table"]].forEach(([k])=>{
+    Object.keys(cnt[k]).forEach(id=>{
+      const st=styles.get(id), name=st?st.name:id;
+      if(k==="t"&&/^(normal table|table normal)$/i.test(name)) return;
+      const isNum=k==="p"&&(!!numbered[id]||chain(id).some(s=>s.p.numbered));
+      used.push({kind:k,id,name,count:cnt[k][id],numbered:isNum});
+    });
+  });
+  const order={p:0,r:1,t:2}; used.sort((a,b)=>order[a.kind]-order[b.kind]||b.count-a.count);
+  // параметры страницы
+  let page=null; const sects=dd2.getElementsByTagNameNS(W,"sectPr");
+  if(sects.length){ const s=sects[sects.length-1], sz=kid(s,"pgSz"), mg=kid(s,"pgMar");
+    if(sz&&mg){ const w=tw(wa(sz,"w")), l=tw(wa(mg,"left")), r=tw(wa(mg,"right")); if(w&&l!==undefined&&r!==undefined) page={textWidth:w-l-r}; } }
+  return {styles,used,page,defPara,effPara,effChar,effTable};
+}
+
+/* ---------- сопоставление стилей и генерация CSS ---------- */
+const TR={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
+function classSlug(n){ let s=[...n.toLowerCase()].map(c=>TR[c]!==undefined?TR[c]:c).join("").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); if(!s) s="style"; if(/^[0-9]/.test(s)) s="s-"+s; return s; }
+const PTARGETS=[["auto","Авто"],["p","<p>"],["h1","<h1>"],["h2","<h2>"],["h3","<h3>"],["h4","<h4>"],["h5","<h5>"],["h6","<h6>"],["blockquote","<blockquote>"],["pre","<pre>"],["p.*","<p class=\"…\">"],["div.*","<div class=\"…\">"],["ignore","Игнорировать абзацы"]];
+const RTARGETS=[["auto","Авто"],["span.*","<span class=\"…\">"],["strong","<strong>"],["em","<em>"],["code","<code>"],["mark","<mark>"],["u","<u>"],["sup","<sup>"],["sub","<sub>"],["ignore","Игнорировать оформление"]];
+const TTARGETS=[["auto","Авто"],["table.*","<table class=\"…\">"],["table","<table>"]];
+function loadMap(){ try{ return JSON.parse(localStorage.getItem("docx2html.map")||"{}")||{}; }catch(e){ return {}; } }
+function saveMap(){ try{ localStorage.setItem("docx2html.map",JSON.stringify(state.map)); }catch(e){} }
+
+function knownTag(u,o){
+  const n=u.name, id=u.id;
+  if(u.kind==="p"){
+    let m=/^heading ?([1-6])$/i.exec(n)||/^heading([1-6])$/i.exec(id); if(m) return "h"+m[1];
+    if(/^heading$/i.test(n)) return "h1";
+    if(/^title$/i.test(n)&&o.s_titleh1) return "h1.doc-title";
+    if(/^normal$/i.test(n)) return "p";
+    if(/^(footnote text|endnote text|annotation text|footnote|endnote)$/i.test(n)) return null;
+  } else if(u.kind==="r"){
+    if(/^(strong|footnote reference|endnote reference|annotation reference|footnote anchor|endnote anchor|hyperlink)$/i.test(n)) return null;
+  } else if(/^(normal table|table normal)$/i.test(n)) return null;
+  return undefined;
+}
+function buildMappings(entry,o){
+  const info=entry.info, rules=[], items=[]; if(!info) return {rules,items};
+  const classesOn=(o.m_classes||o.c_enable)&&o.o_out!=="md";
+  const usedCls=new Set(), clsOf=new Map();
+  const cls=n=>{ if(clsOf.has(n)) return clsOf.get(n); const b=classSlug(n); let c=b,i=2; while(usedCls.has(c)) c=b+"-"+(i++); usedCls.add(c); clsOf.set(n,c); return c; };
+  const q=s=>s.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+  for(const u of info.used){
+    const t=state.map[u.kind+":"+u.name]||"auto";
+    const it=Object.assign({},u,{target:t,selector:null,summary:summarize(info,u)});
+    items.push(it);
+    if(u.numbered){ it.locked=true; it.target="auto"; continue; }
+    const el=u.kind==="p"?"p":u.kind==="r"?"r":"table", head=el+"[style-name='"+q(u.name)+"']";
+    const fresh=u.kind==="r"?"":":fresh";
+    if(t==="ignore") rules.push(head+" =>");
+    else if(t!=="auto"){ const out=t.replace(/\.\*$/,"."+cls(u.name)); rules.push(head+" => "+out+fresh); it.selector=out; }
+    else {
+      const k=knownTag(u,o);
+      if(k!==undefined) it.selector=k;
+      else if(classesOn){ const tag=u.kind==="p"?"p":u.kind==="r"?"span":"table", out=tag+"."+cls(u.name); rules.push(head+" => "+out+fresh); it.selector=out; }
+    }
+  }
+  return {rules,items};
+}
+function summarize(info,u){
+  if(u.kind==="t"){ const e=info.effTable(u.id), b=e.borders||{}, n=["top","bottom","left","right","insideH","insideV"].filter(s=>b[s]).length; return n?"рамки: "+n+" линий"+(e.firstRow?", выделенная шапка":""):(e.firstRow?"выделенная шапка":"без рамок"); }
+  const e=u.kind==="p"?info.effPara(u.id):info.effChar(u.id), a=[];
+  if(e.font) a.push(e.font); if(e.size) a.push(e.size+" pt");
+  if(e.b) a.push("жирный"); if(e.i) a.push("курсив"); if(e.u) a.push("подчёркнутый");
+  if(e.jc&&e.jc!=="left") a.push(e.jc==="justify"?"по ширине":e.jc==="center"?"по центру":"справа");
+  return a.join(", ")+(e.color?"|"+e.color:"");
+}
+const SERIF_RE=/times|georgia|cambria|garamond|palatino|book antiqua|century|constantia|baskerville|minion|serif/i, MONO_RE=/courier|consolas|monaco|lucida console|menlo|mono|code/i;
+function fontStack(f){ const g=MONO_RE.test(f)?"monospace":(SERIF_RE.test(f)&&!/sans/i.test(f))?"serif":"sans-serif"; return '"'+f.replace(/"/g,"")+'",'+g; }
+
+function props2css(e,base,f,o,len,rel){
+  const d=[], same=(k)=>base&&JSON.stringify(e[k])===JSON.stringify(base[k]);
+  const df=k=>e[k]!==undefined&&!same(k);
+  if(o.c_fonts){
+    if(df("font")) d.push("font-family:"+fontStack(e.font));
+    if(e.size!==undefined&&(df("size")||f.heading)&&!(f.root&&rel)) d.push("font-size:"+len(e.size));
+  }
+  if(o.c_colors){
+    if(df("color")) d.push("color:"+e.color);
+    if(!f.char&&df("pbg")) d.push("background-color:"+e.pbg);
+    if(f.char&&df("rbg")) d.push("background-color:"+e.rbg);
+  }
+  if(o.c_text){
+    if(f.heading) d.push("font-weight:"+(e.b?"bold":"normal"));
+    else if(df("b")) d.push("font-weight:"+(e.b?"bold":"normal"));
+    if(df("i")) d.push("font-style:"+(e.i?"italic":"normal"));
+    if(df("caps")) d.push("text-transform:"+(e.caps?"uppercase":"none"));
+    if(df("smallCaps")) d.push("font-variant:"+(e.smallCaps?"small-caps":"normal"));
+    if(df("u")||df("strike")){ const l=[]; if(e.u) l.push("underline"); if(e.strike) l.push("line-through"); d.push("text-decoration:"+(l.join(" ")||"none")); }
+  }
+  if(o.c_para&&!f.char){
+    if(df("jc")) d.push("text-align:"+e.jc);
+    if(df("line")) d.push("line-height:"+(e.line.rule==="auto"?r3(e.line.v/240):len(e.line.v/20)));
+    if(f.forceMargins){ d.push("margin-top:"+len(e.before||0)); d.push("margin-bottom:"+len(e.after||0)); }
+    else { if(df("before")) d.push("margin-top:"+len(e.before)); if(df("after")) d.push("margin-bottom:"+len(e.after)); }
+    if(df("left")) d.push("margin-left:"+len(e.left));
+    if(df("right")) d.push("margin-right:"+len(e.right));
+    if(df("first")) d.push("text-indent:"+len(e.first));
+    if(df("borders")&&e.borders) ["top","right","bottom","left"].forEach(s=>{ const b=e.borders[s]; if(b){ d.push("border-"+s+":"+r3(b.w)+"pt "+b.style+" "+b.c); if(b.space) d.push("padding-"+s+":"+r3(b.space)+"pt"); } });
+  }
+  return d;
+}
+function tableCss(e,sel,len,o){
+  const out=[], b=e.borders||{}, bd=x=>r3(x.w)+"pt "+x.style+" "+x.c, t=["border-collapse:collapse"];
+  ["top","right","bottom","left"].forEach(s=>{ if(b[s]) t.push("border-"+s+":"+bd(b[s])); });
+  out.push(sel+"{"+t.join(";")+"}");
+  const c=[]; if(b.insideH){ c.push("border-top:"+bd(b.insideH),"border-bottom:"+bd(b.insideH)); } if(b.insideV){ c.push("border-left:"+bd(b.insideV),"border-right:"+bd(b.insideV)); }
+  const m=e.mar||{}, pad=[m.top||0,m.right!==undefined?m.right:(m.left!==undefined?m.left:5.4),m.bottom||0,m.left!==undefined?m.left:5.4].map(len).join(" ");
+  c.push("padding:"+pad,"vertical-align:top");
+  out.push(sel+" td,"+sel+" th{"+c.join(";")+"}");
+  if(o.c_para&&(e.p.before!==undefined||e.p.after!==undefined)) out.push(sel+" td p,"+sel+" th p{margin-top:"+len(e.p.before||0)+";margin-bottom:"+len(e.p.after||0)+"}");
+  const fr=e.firstRow;
+  if(fr){ const d=[]; if(o.c_colors&&fr.bg) d.push("background-color:"+fr.bg); if(o.c_colors&&fr.r.color) d.push("color:"+fr.r.color); if(o.c_text&&fr.r.b!==undefined) d.push("font-weight:"+(fr.r.b?"bold":"normal"));
+    if(d.length) out.push(sel+">thead>tr>*,"+sel+">tbody:first-child>tr:first-child>*{"+d.join(";")+"}"); }
+  return out;
+}
+function genCss(entry,o,items,full){
+  const info=entry.info; if(!info) return [];
+  const rel=o.c_units==="rem", normal=info.effPara(info.defPara), base=normal.size||11;
+  const len=pt=>rel?r3(pt/base)+"rem":r3(pt)+"pt";
+  const shift=parseInt(o.s_shift,10)||0;
+  const sc=s=>full?s:s.split(",").map(x=>".docx-doc "+x).join(",");
+  const shiftSel=s=>shift?s.replace(/^h([1-6])/,(m,n)=>"h"+Math.min(6,+n+shift)):s;
+  const root=full?"body":".docx-doc", out=[];
+  const nd=props2css(normal,null,{root:true,forceMargins:true},o,len,rel);
+  const P_RE=/^(margin|text-align|text-indent|border|padding|background-color)/;
+  const rootD=nd.filter(x=>!P_RE.test(x)), pD=nd.filter(x=>P_RE.test(x));
+  if(o.c_width&&info.page) rootD.push("max-width:"+len(info.page.textWidth),"margin-left:auto","margin-right:auto");
+  if(rootD.length) out.push(root+"{"+rootD.join(";")+"}");
+  if(pD.length) out.push(sc("p")+"{"+pD.join(";")+"}");
+  for(const it of items){
+    if(!it.selector||it.locked) continue;
+    const tag=it.selector.split(".")[0];
+    if(it.kind==="p"){
+      if(it.selector==="p") continue;
+      const heading=/^h[1-6]$/.test(tag), d=props2css(info.effPara(it.id),normal,{heading,forceMargins:tag!=="p"},o,len,rel);
+      if(d.length) out.push(sc(shiftSel(it.selector))+"{"+d.join(";")+"}");
+    } else if(it.kind==="r"){
+      if(!it.selector.includes(".")) continue;
+      const d=props2css(info.effChar(it.id),null,{char:true},o,len,rel);
+      if(d.length) out.push(sc(it.selector)+"{"+d.join(";")+"}");
+    } else if(it.kind==="t"&&o.c_tables&&it.selector.includes(".")){
+      tableCss(info.effTable(it.id),it.selector,len,o).forEach(l=>out.push(sc(l)));
+    }
+  }
+  return out;
+}
+
+/* ---------- HTML → Markdown ---------- */
+function ghSlug(text,seen){
+  const s=text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s\-_]/gu,"").replace(/\s/g,"-");
+  const n=seen.get(s)||0; seen.set(s,n+1); return n?s+"-"+n:s;
+}
+function escMd(s){
+  return s.replace(/\\/g,"\\\\").replace(/([`*\[\]<])/g,"\\$1")
+    .replace(/(^|[^\p{L}\p{N}])_|_(?=[^\p{L}\p{N}]|$)/gu,(m,p)=>(p||"")+"\\_").replace(/~~/g,"\\~\\~");
+}
+function escLineStart(l){
+  if(/^\s*([-=*_]\s*){3,}$/.test(l)) return l.replace(/^(\s*)(\S)/,"$1\\$2");
+  return l.replace(/^(\s*)(#{1,6}(?=\s|$)|[-+](?=\s)|>|(\d+)([.)])(?=\s))/,(m,ws,tok,num,dl)=>ws+(num?num+"\\"+dl:"\\"+tok));
+}
+const TOC_TITLE_MD={ru:"Содержание",en:"Contents",et:"Sisukord"};
+function toMarkdown(doc,body,o,ctx){
+  const emph=o.md_emph==="_"?"_":"*", strongM=emph==="_"?"__":"**", bullet=o.md_bullet||"-", keepHtml=o.md_html==="keep";
+  const heads=ctx.heads, seen=new Map(), headSlug=new Map(), anchorMap=new Map();
+  heads.forEach(h=>headSlug.set(h,ghSlug(h.textContent,seen)));
+  heads.forEach(h=>{ const s=headSlug.get(h); if(h.id) anchorMap.set(h.id,s); h.querySelectorAll("a[id]").forEach(a=>anchorMap.set(a.id,s)); });
+  let htmlTables=0, noStrong=false;
+  // сноски
+  const defs=[];
+  body.querySelectorAll('li[id*="-footnote-"],li[id*="-endnote-"]').forEach(li=>{
+    const m=/-(foot|end)note-(\d+)$/.exec(li.id); if(!m) return;
+    li.querySelectorAll('a[href*="-footnote-ref-"],a[href*="-endnote-ref-"]').forEach(a=>a.remove());
+    defs.push({label:(m[1]==="end"?"e":"")+m[2],el:li}); const ol=li.parentElement; li.remove(); if(ol&&!ol.children.length) ol.remove();
+  });
+  const urlMd=s=>String(s).replace(/ /g,"%20").replace(/\(/g,"%28").replace(/\)/g,"%29");
+  const wrap=(m,inner)=>{ const mm=/^(\s*)([\s\S]*?)(\s*)$/.exec(inner); return mm[2]?mm[1]+m+mm[2]+m+mm[3]:inner; };
+  const inl=node=>{
+    if(node.nodeType===3) return escMd(node.nodeValue.replace(/[ \t\r\n]+/g," "));
+    if(node.nodeType!==1) return "";
+    const t=node.tagName.toLowerCase(), kidsMd=()=>[...node.childNodes].map(inl).join("");
+    switch(t){
+      case "strong": case "b": return noStrong?kidsMd():wrap(strongM,kidsMd());
+      case "em": case "i": return wrap(emph,kidsMd());
+      case "s": case "del": case "strike": return wrap("~~",kidsMd());
+      case "code": { const s=node.textContent; if(!s) return ""; const run=(s.match(/`+/g)||[]).reduce((m,x)=>Math.max(m,x.length),0), f="`".repeat(run+1); return f+(/^`|`$/.test(s)?" "+s+" ":s)+f; }
+      case "br": return "  \n";
+      case "a": {
+        const href=node.getAttribute("href"), inner=kidsMd();
+        if(!href) return inner;
+        if(href.startsWith("#")){ const s=anchorMap.get(href.slice(1)); if(!s||!inner.trim()) return inner; return "["+inner+"](#"+s+")"; }
+        return inner.trim()?"["+inner+"]("+urlMd(href)+")":"";
+      }
+      case "img": { const src=node.getAttribute("src"); if(!src) return ""; return "!["+(node.getAttribute("alt")||"").replace(/[\[\]]/g,"")+"]("+urlMd(src)+")"; }
+      case "sup": { const a=node.querySelector("a[href]"), m=a&&/-(foot|end)note-(\d+)$/.exec(a.getAttribute("href")); if(m) return "[^"+(m[1]==="end"?"e":"")+m[2]+"]"; }
+      /* falls through */
+      case "u": case "mark": case "sub": { const inner=kidsMd(); return (keepHtml&&inner.trim())?"<"+t+">"+inner+"</"+t+">":inner; }
+      default: return kidsMd();
+    }
+  };
+  const para=nodes=>{
+    let s=nodes.map(inl).join("").replace(/^\s+|\s+$/g,"").replace(/ {2,}(?=[^\n ])/g," ");
+    return s.split("\n").map(escLineStart).join("\n");
+  };
+  const headingText=el=>{ noStrong=true; const s=[...el.childNodes].map(inl).join("").replace(/\s+/g," ").trim(); noStrong=false; return s; };
+  const cellText=c=>{
+    const parts=[]; let buf=[]; const fl=()=>{ if(buf.length){ const s=buf.map(inl).join("").trim(); if(s) parts.push(s); buf=[]; } };
+    for(const n of c.childNodes){ if(n.nodeType===1&&/^(p|div)$/i.test(n.tagName)){ fl(); const s=[...n.childNodes].map(inl).join("").trim(); if(s) parts.push(s); } else buf.push(n); }
+    fl(); return parts.join("<br>").replace(/\|/g,"\\|").replace(/\s*\n\s*/g," ");
+  };
+  const table=t=>{
+    const rows=[...t.querySelectorAll("tr")].filter(r=>r.closest("table")===t);
+    if(!rows.length) return "";
+    const cells=r=>[...r.children].filter(c=>/^t[dh]$/i.test(c.tagName));
+    const complex=o.md_tables==="html"||rows.some(r=>cells(r).some(c=>+c.getAttribute("colspan")>1||+c.getAttribute("rowspan")>1||c.querySelector("table,ul,ol,pre,blockquote,h1,h2,h3,h4,h5,h6,hr")));
+    if(complex){ htmlTables++; const tmp=doc.createElement("div"); tmp.appendChild(t.cloneNode(true)); const lines=[]; serializeChildren(tmp,0,lines); return lines.join("\n"); }
+    const grid=rows.map(r=>cells(r).map(cellText)), cols=Math.max(1,...grid.map(r=>r.length));
+    grid.forEach(r=>{ while(r.length<cols) r.push(""); });
+    const line=r=>"| "+r.map(x=>x||" ").join(" | ")+" |";
+    return [line(grid[0]),"| "+Array(cols).fill("---").join(" | ")+" |",...grid.slice(1).map(line)].join("\n");
+  };
+  const list=el=>{
+    const ordered=el.tagName.toLowerCase()==="ol"; let idx=parseInt(el.getAttribute("start")||"1",10)||1; const items=[]; let loose=false;
+    for(const li of el.children){
+      if(li.tagName.toLowerCase()!=="li") continue;
+      const marker=ordered?(idx++)+". ":bullet+" ", pad=" ".repeat(marker.length), bl=blocks(li);
+      if(!bl.length){ items.push(marker.trimEnd()); continue; }
+      let s="", plain=0;
+      bl.forEach((b,i)=>{
+        const isList=/^\s*([-+*]|\d+\.)\s/.test(b); if(!isList) plain++;
+        const lines=b.split("\n").map((l,j)=>(i===0&&j===0)?l:(l===""?"":pad+l));
+        if(i>0) s+=isList?"\n":"\n\n";
+        s+=lines.join("\n");
+      });
+      if(plain>1) loose=true; items.push(marker+s);
+    }
+    return items.join(loose?"\n\n":"\n");
+  };
+  function block(el,out){
+    const t=el.tagName.toLowerCase();
+    if(/^h[1-6]$/.test(t)){
+      const txt=headingText(el); if(!txt) return; const n=+t[1];
+      out.push((o.md_heading==="setext"&&n<=2)?txt+"\n"+(n===1?"=":"-").repeat(Math.max(3,txt.length)):"#".repeat(n)+" "+txt);
+    } else if(t==="p"||t==="caption"){ const s=para([...el.childNodes]); if(s) out.push(s); }
+    else if(t==="ul"||t==="ol"){ const s=list(el); if(s) out.push(s); }
+    else if(t==="blockquote"){ const inner=blocks(el).join("\n\n"); if(inner) out.push(inner.split("\n").map(l=>l?"> "+l:">").join("\n")); }
+    else if(t==="pre"){ const s=el.textContent.replace(/\n$/,""), fence=(o.md_fence==="~"?"~":"`").repeat(Math.max(3,(s.match(/^(`{3,}|~{3,})/gm)||[]).reduce((m,x)=>Math.max(m,x.length+1),0))); out.push(fence+"\n"+s+"\n"+fence); }
+    else if(t==="table"){ const s=table(el); if(s) out.push(s); }
+    else if(t==="hr") out.push("---");
+    else if(t==="dl"){ for(const c of el.children){ if(c.tagName.toLowerCase()==="dt"){ const s=para([...c.childNodes]); if(s) out.push(wrap(strongM,s)); } else blocks(c).forEach(b=>out.push(b)); } }
+    else blocks(el).forEach(b=>out.push(b));
+  }
+  function blocks(parent){
+    const out=[]; let buf=[]; const flush=()=>{ if(buf.length){ const s=para(buf); if(s) out.push(s); buf=[]; } };
+    for(const n of parent.childNodes){ if(n.nodeType===1&&(BLOCK.has(n.tagName.toLowerCase())||/^(dl|dt|dd|figure)$/i.test(n.tagName))){ flush(); block(n,out); } else buf.push(n); }
+    flush(); return out;
+  }
+  const parts=[], lang=o.o_lang;
+  if(o.md_front){ const q=JSON.stringify, fm=["---","title: "+q(ctx.title)]; if(lang) fm.push("lang: "+q(lang)); fm.push("source: "+q(ctx.fileName),"---"); parts.push(fm.join("\n")); }
+  if(o.s_toc&&heads.length){
+    const lines=[wrap(strongM,TOC_TITLE_MD[lang]||TOC_TITLE_MD.ru),""], st=[];
+    heads.forEach(h=>{ const lvl=+h.tagName[1]; while(st.length&&st[st.length-1]>=lvl) st.pop(); lines.push("  ".repeat(st.length)+bullet+" ["+escMd(h.textContent.replace(/\s+/g," ").trim())+"](#"+headSlug.get(h)+")"); st.push(lvl); });
+    parts.push(lines.join("\n"));
+  }
+  blocks(body).forEach(b=>parts.push(b));
+  if(defs.length) parts.push(defs.map(d=>{ const bl=blocks(d.el).join("\n\n").split("\n").map((l,i)=>i===0||l===""?l:"    "+l).join("\n"); return "[^"+d.label+"]: "+bl; }).join("\n"));
+  return {text:parts.join("\n\n")+"\n",htmlTables};
+}
+
+/* ---------- конвертация ---------- */
+function extFor(ct){
+  const m={"image/png":"png","image/jpeg":"jpg","image/jpg":"jpg","image/gif":"gif","image/bmp":"bmp","image/svg+xml":"svg","image/webp":"webp","image/tiff":"tif","image/x-emf":"emf","image/x-wmf":"wmf","image/emf":"emf","image/wmf":"wmf"};
+  return m[ct.toLowerCase()] || (ct.split("/")[1]||"bin").replace(/[^a-z0-9]/gi,"");
+}
+function slug(t){ return t.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-+|-+$/g,"") || "section"; }
+const TOC_TITLE = {ru:"Содержание",en:"Contents",et:"Sisukord"};
+
+function buildStyleMap(o,maps){
+  const m=[];
+  String(o.s_custom||"").split(/\r?\n/).map(s=>s.trim()).filter(s=>s && !s.startsWith("#")).forEach(s=>m.push(s));
+  maps.rules.forEach(r=>m.push(r));
+  if(o.s_titleh1) m.push("p[style-name='Title'] => h1.doc-title:fresh");
+  if(o.s_underline) m.push("u => u");
+  if(o.s_highlight) m.push("highlight => mark");
+  if(o.s_comments) m.push("comment-reference => sup");
+  if(o.s_pagebreak) m.push("br[type='page'] => hr");
+  if(o.s_strike==="del") m.push("strike => del");
+  else if(o.s_strike==="ignore") m.push("strike =>");
+  return m;
+}
+
+async function convert(entry,o){
+  const images=[], messages=[];
+  const maps=buildMappings(entry,o);
+  if(!entry.info && (o.c_enable||o.m_classes)) messages.push({type:"warning",message:"Стили документа не прочитаны"+(entry.infoErr?": "+entry.infoErr:"")+". Перенос оформления и сопоставление стилей недоступны."});
+  const opts={
+    styleMap: buildStyleMap(o,maps),
+    includeDefaultStyleMap: o.s_defmap,
+    ignoreEmptyParagraphs: !o.s_empty,
+    convertImage: mammoth.images.imgElement(async image=>{
+      const ct = image.contentType || "application/octet-stream";
+      if(o.i_mode==="omit") return {src:""};
+      const b64 = await image.read("base64");
+      if(/emf|wmf/i.test(ct) && !messages.some(m=>m.key==="emf"))
+        messages.push({key:"emf",type:"warning",message:"В документе есть изображения EMF/WMF — большинство браузеров их не отображает. Замените их на PNG или JPEG в Word."});
+      if(o.i_mode==="embed") return {src:"data:"+ct+";base64,"+b64};
+      const name="image-"+String(images.length+1).padStart(3,"0")+"."+extFor(ct);
+      images.push({name,ct,b64});
+      return {src:"images/"+name};
+    })
+  };
+  const res = await mammoth.convertToHtml({arrayBuffer: entry.buffer}, opts);
+  res.messages.forEach(m=>messages.push({type:m.type,message:m.message}));
+  if(!res.value.trim()) messages.push({type:"warning",message:"Документ не содержит преобразуемого содержимого."});
+
+  const doc = new DOMParser().parseFromString("<!DOCTYPE html><html><body>"+res.value+"</body></html>","text/html");
+  const body = doc.body;
+  const full = o.o_mode==="full";
+
+  // изображения
+  body.querySelectorAll("img").forEach(img=>{
+    if(o.i_mode==="omit"){ const p=img.parentElement; img.remove(); if(p && p!==body && p.tagName==="P" && !p.textContent.trim() && !p.children.length) p.remove(); return; }
+    if(!o.i_alt) img.removeAttribute("alt");
+    if(o.i_altempty && !img.hasAttribute("alt")) img.setAttribute("alt","");
+    if(o.i_lazy) img.setAttribute("loading","lazy");
+    if(o.i_resp && !full) img.setAttribute("style","max-width:100%;height:auto");
+  });
+
+  // сноски
+  if(o.s_footnotes==="remove"){
+    body.querySelectorAll('sup').forEach(s=>{ const a=s.querySelector('a[href*="-footnote-"],a[href*="-endnote-"]'); if(a) s.remove(); });
+    body.querySelectorAll('li[id*="-footnote-"],li[id*="-endnote-"]').forEach(li=>{ const list=li.parentElement; li.remove(); if(list && !list.children.length) list.remove(); });
+  }
+
+  // таблицы
+  body.querySelectorAll("table").forEach(t=>{
+    if(o.s_thead && !t.querySelector("thead")){
+      const first=t.querySelector("tr");
+      if(first && [...first.children].every(c=>c.tagName==="TD")){
+        const rows=[...t.querySelectorAll("tr")];
+        const thead=doc.createElement("thead"), tbody=doc.createElement("tbody");
+        [...first.children].forEach(td=>{ const th=doc.createElement("th"); [...td.attributes].forEach(a=>th.setAttribute(a.name,a.value)); while(td.firstChild) th.appendChild(td.firstChild); td.replaceWith(th); });
+        thead.appendChild(first);
+        rows.slice(1).forEach(r=>tbody.appendChild(r));
+        [...t.querySelectorAll("tbody")].forEach(b=>{ if(!b.children.length) b.remove(); });
+        t.prepend(thead); if(tbody.children.length) t.appendChild(tbody);
+      }
+    }
+    if(o.s_tborder && !full) t.setAttribute("border","1");
+  });
+
+  // ссылки
+  if(o.o_links) body.querySelectorAll('a[href^="http"]').forEach(a=>{ a.setAttribute("target","_blank"); a.setAttribute("rel","noopener noreferrer"); });
+
+  // сдвиг заголовков
+  const shift = parseInt(o.s_shift,10)||0;
+  if(shift){
+    body.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach(h=>{
+      const n=Math.min(6,parseInt(h.tagName[1],10)+shift);
+      if(String(n)===h.tagName[1]) return;
+      const nh=doc.createElement("h"+n); [...h.attributes].forEach(a=>nh.setAttribute(a.name,a.value));
+      while(h.firstChild) nh.appendChild(h.firstChild); h.replaceWith(nh);
+    });
+  }
+
+  // якоря и оглавление
+  const heads=[...body.querySelectorAll("h1,h2,h3,h4,h5,h6")];
+  const firstHeading = heads.length ? heads[0].textContent.trim() : "";
+  if(o.o_out==="md"){
+    if(o.i_mode==="embed" && body.querySelector("img")) messages.push({type:"warning",message:"Изображения встроены в Markdown как data-URI. Многие редакторы такие картинки не показывают: выберите «Вынести в файлы (ZIP)»."});
+    const title=firstHeading||entry.base;
+    const md=toMarkdown(doc,body,o,{heads,title,fileName:entry.name});
+    if(md.htmlTables) messages.push({type:"info",message:"Таблиц, сохранённых как HTML (объединённые ячейки, вложенное содержимое или выбран режим «всегда HTML»): "+md.htmlTables+"."});
+    const pcss=[].concat(themeCss("auto"),"img{max-width:100%;height:auto}","table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:.4em .7em;vertical-align:top}");
+    let pv='<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+pcss.join("")+'</style></head><body>'+body.innerHTML+'</body></html>';
+    images.forEach(im=>{ pv=pv.split('src="images/'+im.name+'"').join('src="data:'+im.ct+';base64,'+im.b64+'"'); });
+    return {html:md.text, preview:pv, images, messages, size:md.text.length, items:maps.items, css:"", ext:"md"};
+  }
+  if(o.s_ids || o.s_toc){
+    const used=new Set([...body.querySelectorAll("[id]")].map(e=>e.id));
+    heads.forEach(h=>{ if(h.id) return; let s=slug(h.textContent), id=s, i=2; while(used.has(id)) id=s+"-"+(i++); used.add(id); h.id=id; });
+  }
+  let container=null;
+  const needScope=!full && o.c_enable && !!entry.info;
+  if(o.o_container!=="none" || needScope){
+    container=doc.createElement(o.o_container==="none"?"div":o.o_container);
+    if(needScope) container.classList.add("docx-doc");
+    while(body.firstChild) container.appendChild(body.firstChild);
+    body.appendChild(container);
+  }
+  const root = container || body;
+  if(o.s_toc && heads.length){
+    const nav=doc.createElement("nav"); nav.className="toc";
+    const tt=doc.createElement("p"); tt.className="toc-title"; tt.textContent=TOC_TITLE[o.o_lang]||TOC_TITLE.ru; nav.appendChild(tt);
+    const rootUl=doc.createElement("ul"); nav.appendChild(rootUl);
+    const stack=[{level:parseInt(heads[0].tagName[1],10),ul:rootUl}]; let lastLi=null;
+    heads.forEach(h=>{
+      const lvl=parseInt(h.tagName[1],10); const top=stack[stack.length-1];
+      if(lvl>top.level && lastLi){ const ul=doc.createElement("ul"); lastLi.appendChild(ul); stack.push({level:lvl,ul}); }
+      else while(stack.length>1 && lvl<stack[stack.length-1].level) stack.pop();
+      const li=doc.createElement("li"), a=doc.createElement("a"); a.href="#"+h.id; a.textContent=h.textContent.trim()||h.id;
+      li.appendChild(a); stack[stack.length-1].ul.appendChild(li); lastLi=li;
+    });
+    root.insertBefore(nav, root.firstChild);
+  }
+
+  // CSS из стилей документа
+  const docCss = (o.c_enable && entry.info) ? genCss(entry,o,maps.items,full) : [];
+  // сериализация
+  let bodyLines;
+  if(o.o_format==="pretty"){ bodyLines=[]; serializeChildren(body, full?1:0, bodyLines); }
+  else bodyLines=[body.innerHTML];
+
+  let html;
+  if(!full){
+    const pre = docCss.length ? ["<style>"].concat(docCss.map(l=>"  "+l),["</style>"]) : [];
+    html = pre.concat(bodyLines).join("\n")+"\n";
+  }
+  else {
+    const title = (o.o_title==="heading" && firstHeading) ? firstHeading : entry.base;
+    let extra=[];
+    if(o.i_resp) extra.push("img{max-width:100%;height:auto}");
+    if(o.s_tborder) extra.push("table{border-collapse:collapse;margin:1em 0}","td,th{border:1px solid var(--bd,#999);padding:.4em .7em;vertical-align:top}");
+    const themed = themeCss(o.o_theme); const css=[].concat(themed||[], (themed||extra.length)?extra:[], docCss);
+    const head=["<!DOCTYPE html>", "<html"+(o.o_lang?' lang="'+esc(o.o_lang)+'"':"")+">","<head>","  <meta charset=\"utf-8\">",
+      "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">","  <title>"+esc(title)+"</title>"];
+    if(css.length){ head.push("  <style>"); css.forEach(l=>head.push("    "+l)); head.push("  </style>"); }
+    head.push("</head>","<body>");
+    html = head.concat(bodyLines,["</body>","</html>"]).join("\n")+"\n";
+  }
+
+  // предпросмотр (картинки из файлов подставляем как data URI)
+  let preview = html;
+  if(!full) {
+    const css=[].concat(themeCss("auto"),"img{max-width:100%;height:auto}","table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:.4em .7em;vertical-align:top}");
+    preview='<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+css.join("")+'</style></head><body>'+html+'</body></html>';
+  }
+  images.forEach(im=>{ preview = preview.split('src="images/'+im.name+'"').join('src="data:'+im.ct+';base64,'+im.b64+'"'); });
+
+  return {html, preview, images, messages, size:html.length, items:maps.items, css:docCss.join("\n"), ext:"html"};
+}
+
+/* ---------- состояние и интерфейс ---------- */
+const state={files:[],sel:-1,token:0,map:loadMap()};
+function baseName(n){ return n.replace(/\.docx$/i,""); }
+function fmtSize(n){ return n<1024? n+" Б" : n<1048576 ? (n/1024).toFixed(1)+" КБ" : (n/1048576).toFixed(1)+" МБ"; }
+
+async function addFiles(list){
+  const rejected=[];
+  for(const f of list){
+    if(f.name.startsWith("~$")) continue;
+    if(!/\.docx$/i.test(f.name)){ rejected.push(f.name); continue; }
+    const entry={name:f.name,base:baseName(f.name),size:f.size,buffer:await f.arrayBuffer(),status:"queue",info:null,infoErr:null};
+    try{ entry.info=await readDocxInfo(entry.buffer); }catch(err){ entry.infoErr=(err&&err.message)||String(err); }
+    state.files.push(entry);
+  }
+  if(rejected.length) alert("Пропущены файлы не в формате .docx:\n"+rejected.join("\n")+"\n\nФайлы .doc откройте в Word или LibreOffice и сохраните как .docx.");
+  if(state.sel<0 && state.files.length) state.sel=0;
+  runAll();
+}
+async function runAll(){
+  const my=++state.token, o=getOpts();
+  render();
+  for(const e of state.files){
+    if(my!==state.token) return;
+    e.status="work"; render();
+    try{ e.result=await convert(e,o); e.status="ok"; e.error=null; }
+    catch(err){ e.status="err"; e.error=(err&&err.message)||String(err); e.result=null; }
+    if(my!==state.token) return;
+    render();
+  }
+}
+function render(){
+  const has=state.files.length>0;
+  $("filesCard").hidden=!has; $("viewer").hidden=!has;
+  $("filesTitle").textContent="Файлы: "+state.files.length;
+  const list=$("fileList"); list.textContent="";
+  state.files.forEach((e,i)=>{
+    const row=document.createElement("div"); row.className="file"+(i===state.sel?" sel":"");
+    const left=document.createElement("div");
+    const nm=document.createElement("div"); nm.className="nm"; nm.textContent=e.name; nm.title=e.name;
+    const meta=document.createElement("div"); meta.className="meta";
+    if(e.status==="ok"){
+      const w=e.result.messages.length;
+      meta.innerHTML='<span class="ok">Готово</span> · '+fmtSize(e.size)+' → '+(e.result.ext==="md"?"Markdown":"HTML")+' '+fmtSize(e.result.size)+(e.result.images.length?' · изображений в файлах: '+e.result.images.length:'')+(w?' · <span class="warn">замечаний: '+w+'</span>':'');
+    } else if(e.status==="err") meta.innerHTML='<span class="err">Ошибка: '+esc(e.error)+'</span>';
+    else meta.textContent=e.status==="work"?"Конвертация…":"В очереди";
+    left.append(nm,meta);
+    const acts=document.createElement("div"); acts.className="acts";
+    const b=document.createElement("button"); b.className="small"; b.textContent="Скачать"; b.disabled=e.status!=="ok";
+    b.onclick=ev=>{ev.stopPropagation(); downloadOne(e);};
+    const x=document.createElement("button"); x.className="small"; x.textContent="✕"; x.title="Убрать из списка";
+    x.onclick=ev=>{ev.stopPropagation(); state.files.splice(i,1); if(state.sel>=state.files.length) state.sel=state.files.length-1; render();};
+    acts.append(b,x);
+    row.append(left,acts); row.onclick=()=>{state.sel=i; render();};
+    list.appendChild(row);
+  });
+  $("btnAll").disabled=!state.files.some(e=>e.status==="ok");
+  const cur=state.files[state.sel];
+  const ok=cur && cur.status==="ok";
+  $("btnDl").disabled=!ok; $("btnCopy").disabled=!ok;
+  if(ok){
+    if($("frame").dataset.k!==String(state.token)+":"+state.sel){ $("frame").srcdoc=cur.result.preview; $("frame").dataset.k=String(state.token)+":"+state.sel; }
+    $("code").value=cur.result.html;
+    const ms=cur.result.messages;
+    $("msgCount").textContent=ms.length?"("+ms.length+")":"";
+    const box=$("msgs"); box.textContent="";
+    if(!ms.length) box.textContent="Замечаний нет.";
+    else { const p=document.createElement("div"); p.textContent="Сообщения конвертера (чаще всего это стили Word без аналога в HTML):"; const ul=document.createElement("ul");
+      ms.forEach(m=>{ const li=document.createElement("li"); li.textContent=(m.type==="error"?"Ошибка: ":m.type==="info"?"Информация: ":"Предупреждение: ")+m.message; ul.appendChild(li); }); box.append(p,ul); }
+    const isMd=cur.result.ext==="md";
+    $("btnDl").textContent = cur.result.images.length ? "Скачать ZIP" : (isMd?"Скачать .md":"Скачать .html");
+    $("tabCode").textContent = isMd?"Markdown-код":"HTML-код"; $("pvNote").hidden=!isMd;
+  } else if(cur){ $("frame").srcdoc=""; $("frame").dataset.k=""; $("code").value=cur.status==="err"?cur.error:""; }
+  renderStyles(cur);
+}
+function mk(tag,txt,cls){ const e=document.createElement(tag); if(txt!==undefined) e.textContent=txt; if(cls) e.className=cls; return e; }
+function renderStyles(cur){
+  const box=$("stylesBox"); box.textContent="";
+  if(!cur) return;
+  if(!cur.info){ box.append(mk("p","Стили этого файла прочитать не удалось"+(cur.infoErr?": "+cur.infoErr:"")+".","hint")); return; }
+  const items=(cur.result&&cur.result.items)||[];
+  box.append(mk("p","Здесь показаны стили Word, которые реально используются в документе. Выберите, во что преобразовать каждый из них. Выбор применяется ко всем файлам по имени стиля и запоминается в этом браузере. Прямое форматирование (оформление, заданное вручную поверх стиля) не переносится.","hint"));
+  if(!items.length){ box.append(mk("p","Используемые стили не найдены.")); return; }
+  const tb=mk("table"), hd=mk("tr");
+  ["Стиль Word","Тип","Исп.","Оформление в Word","Преобразовать в","Селектор в CSS"].forEach(h=>hd.append(mk("th",h)));
+  tb.append(hd);
+  const kindName={p:"абзац",r:"символы",t:"таблица"}, T={p:PTARGETS,r:RTARGETS,t:TTARGETS};
+  for(const it of items){
+    const tr=mk("tr"); tr.append(mk("td",it.name),mk("td",kindName[it.kind],"dim"),mk("td",String(it.count),"dim"));
+    const sm=mk("td"); const [txt,col]=String(it.summary||"").split("|");
+    if(col){ const sw=mk("span"); sw.className="sw"; sw.style.background=col; sm.append(sw); }
+    sm.append(document.createTextNode(txt||"—")); tr.append(sm);
+    const sel=document.createElement("select"), td=mk("td");
+    if(it.locked){ const op=mk("option","Список (обрабатывается автоматически)"); sel.append(op); sel.disabled=true; }
+    else { T[it.kind].forEach(([v,l])=>{ const op=mk("option",l); op.value=v; if(v===it.target) op.selected=true; sel.append(op); });
+      sel.onchange=()=>{ state.map[it.kind+":"+it.name]=sel.value; if(sel.value==="auto") delete state.map[it.kind+":"+it.name]; saveMap(); runAll(); }; }
+    td.append(sel); tr.append(td);
+    const cs=mk("td"); if(it.selector){ cs.append(mk("code",it.selector)); } else cs.append(mk("span","—","dim")); tr.append(cs);
+    tb.append(tr);
+  }
+  box.append(tb);
+  const tools=mk("div",undefined,"tools2");
+  const css=(cur.result&&cur.result.css)||"";
+  const b1=mk("button","Копировать CSS"), b2=mk("button","Скачать style.css"), b3=mk("button","Сбросить сопоставления");
+  b1.className=b2.className=b3.className="small"; b1.disabled=b2.disabled=!css;
+  b1.onclick=async()=>{ try{ await navigator.clipboard.writeText(css); b1.textContent="Скопировано"; setTimeout(()=>b1.textContent="Копировать CSS",1200); }catch(_){} };
+  b2.onclick=()=>download(new Blob([css+"\n"],{type:"text/css;charset=utf-8"}),"style.css");
+  b3.onclick=()=>{ state.map={}; saveMap(); runAll(); };
+  tools.append(b1,b2,b3);
+  if(!css) tools.append(mk("span","CSS не создаётся: включите «Перенести оформление Word в CSS» в настройках слева.","dim"));
+  box.append(tools);
+}
+function downloadOne(e){
+  const r=e.result;
+  if(r.images.length){
+    const enc=new TextEncoder();
+    const entries=[{name:e.base+"."+r.ext,data:enc.encode(r.html)}].concat(r.images.map(im=>({name:"images/"+im.name,data:b64ToU8(im.b64)})));
+    download(makeZip(entries),e.base+".zip");
+  } else download(new Blob([r.html],{type:(r.ext==="md"?"text/markdown":"text/html")+";charset=utf-8"}),e.base+"."+r.ext);
+}
+function downloadAll(){
+  const enc=new TextEncoder(), entries=[], used=new Set();
+  state.files.filter(e=>e.status==="ok").forEach(e=>{
+    let b=e.base, i=2; while(used.has(b)) b=e.base+"-"+(i++); used.add(b);
+    const r=e.result, folder=r.images.length;
+    entries.push({name:(folder?b+"/":"")+b+"."+r.ext,data:enc.encode(r.html)});
+    r.images.forEach(im=>entries.push({name:b+"/images/"+im.name,data:b64ToU8(im.b64)}));
+  });
+  if(entries.length===1 && !state.files.some(e=>e.result&&e.result.images.length)) { downloadOne(state.files.find(e=>e.status==="ok")); return; }
+  download(makeZip(entries),"html-export.zip");
+}
+
+/* ---------- события ---------- */
+let t=null;
+CTRL.forEach(id=>{ const el=$(id); const h=()=>{ updateDisabled(); saveOpts(); clearTimeout(t); t=setTimeout(()=>{ if(state.files.length) runAll(); },250); }; el.addEventListener("change",h); if(el.tagName==="TEXTAREA") el.addEventListener("input",h); });
+document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
+  const p=PRESETS[b.dataset.preset]; CTRL.forEach(id=>setVal(id,DEFAULTS[id])); Object.keys(p).forEach(k=>setVal(k,p[k]));
+  updateDisabled(); saveOpts(); if(state.files.length) runAll();
+});
+const drop=$("drop"), picker=$("picker");
+drop.onclick=()=>picker.click();
+drop.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); picker.click(); } };
+picker.onchange=()=>{ addFiles([...picker.files]); picker.value=""; };
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault(); drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault(); drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>addFiles([...e.dataTransfer.files]));
+window.addEventListener("dragover",e=>e.preventDefault()); window.addEventListener("drop",e=>e.preventDefault());
+$("btnClear").onclick=()=>{ state.files=[]; state.sel=-1; state.token++; render(); };
+$("btnAll").onclick=downloadAll;
+$("btnDl").onclick=()=>{ const e=state.files[state.sel]; if(e&&e.status==="ok") downloadOne(e); };
+$("btnCopy").onclick=async()=>{ const e=state.files[state.sel]; if(!e||e.status!=="ok") return;
+  try{ await navigator.clipboard.writeText(e.result.html); }catch(_){ $("code").select(); document.execCommand("copy"); }
+  const b=$("btnCopy"), old=b.textContent; b.textContent="Скопировано"; setTimeout(()=>b.textContent=old,1200); };
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="pane-"+b.dataset.tab));
+});
+
+loadOpts(); updateDisabled(); render();
+window.__docx2html={convert,getOpts,addFiles,state,toMarkdown}; // для отладки
+})();
+</script>
+</body>
+</html>
