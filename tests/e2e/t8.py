@@ -11,7 +11,7 @@ async def main():
         await pg.goto('file://'+ROOT+'/dist/docx-to-html.html')
         await pg.set_input_files('#picker',FX+'/test3.docx')
         await pg.wait_for_selector('.file .meta .ok')
-        await pg.select_option('#o_out','md'); await pg.check('#s_toc'); await pg.check('#md_front'); await pg.wait_for_timeout(1000)
+        await pg.select_option('#o_out','md'); await pg.select_option('#s_tocm','gen'); await pg.check('#md_front'); await pg.wait_for_timeout(1000)
         await pg.click('[data-tab=code]'); print(await pg.input_value('#code'))
         await pg.click('[data-tab=msgs]'); print(await pg.inner_text('#msgs'))
         await pg.select_option('#md_heading','setext'); await pg.select_option('#md_bullet','*'); await pg.select_option('#md_emph','_'); await pg.select_option('#md_html','strip'); await pg.select_option('#md_tables','html'); await pg.wait_for_timeout(1000)

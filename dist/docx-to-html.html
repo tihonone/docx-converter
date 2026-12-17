@@ -206,7 +206,17 @@ main{display:grid;gap:16px;min-width:0;align-content:start}
           <option value="1">Сдвинуть на 1 вниз (H1 → h2)</option>
         </select></label>
       <label class="chk"><input type="checkbox" id="s_ids" checked><span>Якоря у заголовков<small>добавляет id для ссылок на разделы</small></span></label>
-      <label class="chk"><input type="checkbox" id="s_toc"><span>Оглавление из заголовков<small>вложенный список со ссылками на якоря</small></span></label>
+      <label class="row"><span>Оглавление</span>
+        <select id="s_tocm">
+          <option value="doc">Из документа (если его нет — из заголовков)</option>
+          <option value="gen">Создать из заголовков</option>
+          <option value="none">Без оглавления</option>
+        </select></label>
+      <label class="row"><span>Нумерация списков</span>
+        <select id="l_mode">
+          <option value="text">Номера как текст (2.1.2., a), i.)</option>
+          <option value="struct">Структурные списки &lt;ol&gt; (только простые номера)</option>
+        </select></label>
       <label class="chk"><input type="checkbox" id="s_titleh1" checked><span>Стиль «Название» (Title) как &lt;h1&gt;</span></label>
       <label class="chk"><input type="checkbox" id="s_empty"><span>Сохранять пустые абзацы</span></label>
       <label class="row"><span>Сноски</span>
@@ -247,6 +257,18 @@ main{display:grid;gap:16px;min-width:0;align-content:start}
           <option value="auto">Автоматически (по содержимому)</option>
           <option value="orig">Как в оригинале (сетка столбцов Word)</option>
           <option value="full">На всю ширину раздела (пропорции Word)</option>
+        </select></label>
+      <label class="row"><span>Титульный лист</span>
+        <select id="c_cover">
+          <option value="auto">Как в оригинале (текст поверх фона; в Markdown — текст и логотип)</option>
+          <option value="text">Только текст и логотип, без фона</option>
+          <option value="image">Без обработки (фон как обычная картинка)</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="t_wrap" checked><span>Переносить длинные строки в ячейках<small>длинные ссылки и пути не выходят за границы таблицы</small></span></label>
+      <label class="row"><span>Узкие области просмотра</span>
+        <select id="t_narrow">
+          <option value="scroll">Таблицы с горизонтальной прокруткой</option>
+          <option value="shrink">Сжимать столбцы (только перенос строк)</option>
         </select></label>
       <label class="row"><span>Скриншоты в таблицах</span>
         <select id="t_img">
@@ -359,7 +381,7 @@ const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>
 
 /* ---------- настройки ---------- */
 const CTRL = ["o_mode","o_theme","o_lang","o_title","o_container","o_format","o_links",
-  "s_shift","s_ids","s_toc","s_titleh1","s_empty","s_footnotes","s_comments","s_pagebreak","s_underline","s_highlight","s_strike","s_tborder","s_thead","s_defmap","s_custom",
+  "s_shift","s_ids","s_tocm","l_mode","c_cover","t_wrap","t_narrow","s_titleh1","s_empty","s_footnotes","s_comments","s_pagebreak","s_underline","s_highlight","s_strike","s_tborder","s_thead","s_defmap","s_custom",
   "i_mode","i_alt","i_altempty","i_resp","i_lazy",
   "c_enable","c_fonts","c_colors","c_text","c_para","c_tables","c_width","c_units","m_classes",
   "o_out","md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front",
@@ -367,8 +389,8 @@ const CTRL = ["o_mode","o_theme","o_lang","o_title","o_container","o_format","o_
 const DEFAULTS = {};
 CTRL.forEach(id => { const el=$(id); DEFAULTS[id] = el.type==="checkbox" ? el.checked : el.value; });
 const PRESETS = {
-  clean: {o_mode:"fragment",o_container:"none",o_format:"pretty",s_toc:false,s_ids:true,s_shift:"0",i_mode:"embed",s_tborder:true,i_resp:true},
-  page:  {o_mode:"full",o_theme:"auto",o_container:"article",o_format:"pretty",s_toc:true,s_ids:true,s_shift:"0",i_mode:"embed",s_tborder:true,i_resp:true}
+  clean: {o_mode:"fragment",o_container:"none",o_format:"pretty",s_tocm:"doc",s_ids:true,s_shift:"0",i_mode:"embed",s_tborder:true,i_resp:true},
+  page:  {o_mode:"full",o_theme:"auto",o_container:"article",o_format:"pretty",s_tocm:"doc",s_ids:true,s_shift:"0",i_mode:"embed",s_tborder:true,i_resp:true}
 };
 function setVal(id,v){ const el=$(id); if(el.type==="checkbox") el.checked=!!v; else el.value=v; }
 function getOpts(){
@@ -394,6 +416,7 @@ function updateDisabled(){
   if(!md) $("m_classes").disabled = $("c_enable").checked;
   ["md_heading","md_bullet","md_emph","md_tables","md_html","md_fence","md_front","md_imgw","md_split"].forEach(id => $(id).disabled = !md);
   $("p_maxw").disabled = md;
+  $("t_narrow").disabled = md;
   $("p_sep").disabled = md && $("md_split").checked;
 }
 
@@ -609,8 +632,8 @@ async function readDocxInfo(buf){
   if(sects.length){ const s=sects[sects.length-1], sz=kid(s,"pgSz"), mg=kid(s,"pgMar");
     if(sz&&mg){ const w=tw(wa(sz,"w")), l=tw(wa(mg,"left")), r=tw(wa(mg,"right")); if(w&&l!==undefined&&r!==undefined) page={textWidth:w-l-r}; } }
   let layout=null;
-  try{ layout=readLayout(dd2); if(layout.sections.length>1) layout.markedBuf=await markSections(z,dd2,layout); }catch(_){ layout=null; }
-  return {styles,used,page,defPara,effPara,effChar,effTable,layout};
+  try{ layout=readLayout(dd2); }catch(_){ layout=null; }
+  return {styles,used,page,defPara,effPara,effChar,effTable,layout,z};
 }
 
 /* ---------- разделы, таблицы и размеры изображений из docx ---------- */
@@ -656,19 +679,188 @@ function readLayout(dd){
   }
   return L;
 }
-// Mammoth не видит разрывов разделов, поэтому после каждого абзаца с sectPr вставляется
-// абзац-маркер; в HTML он находится по тексту и заменяется границей раздела.
-async function markSections(z,dd,L){
-  const body=dd.getElementsByTagNameNS(W,"body")[0], ends=sectEndParagraphs(body);
-  if(!ends.length) return null;
-  const copy=parseXml(new XMLSerializer().serializeToString(dd)), cb=copy.getElementsByTagNameNS(W,"body")[0];
-  for(const p of sectEndParagraphs(cb)){
-    const mp=copy.createElementNS(W,"w:p"), r=copy.createElementNS(W,"w:r"), t=copy.createElementNS(W,"w:t");
-    t.textContent=SECT_MARK; r.appendChild(t); mp.appendChild(r); p.parentNode.insertBefore(mp,p.nextSibling);
+/* ---------- предобработка document.xml: маркеры разделов, номера списков, титульный лист ---------- */
+const NS_XML="http://www.w3.org/XML/1998/namespace";
+const NUM_A="\uE020", NUM_B="\uE021", COV_A="\uE010", COV_B="\uE011", COVER_END="@@DXCOVEREND@@";
+const mkRun=(doc,text)=>{ const r=doc.createElementNS(W,"w:r"), t=doc.createElementNS(W,"w:t"); t.setAttributeNS(NS_XML,"xml:space","preserve"); t.textContent=text; r.appendChild(t); return r; };
+const firstInsertPos=p=>{ const pp=kid(p,"pPr"); return pp?pp.nextSibling:p.firstChild; };
+function alphaNum(n,up){ const s=String.fromCharCode(97+((n-1)%26)).repeat(Math.floor((n-1)/26)+1); return up?s.toUpperCase():s; }
+function romanNum(n,up){
+  if(n<=0||n>3999) return String(n);
+  const m=[[1000,"m"],[900,"cm"],[500,"d"],[400,"cd"],[100,"c"],[90,"xc"],[50,"l"],[40,"xl"],[10,"x"],[9,"ix"],[5,"v"],[4,"iv"],[1,"i"]];
+  let s=""; for(const [v,r] of m) while(n>=v){ s+=r; n-=v; }
+  return up?s.toUpperCase():s;
+}
+function fmtNum(n,f){
+  switch(f){
+    case "decimalZero": return (n<10?"0":"")+n;
+    case "lowerLetter": return alphaNum(n,false); case "upperLetter": return alphaNum(n,true);
+    case "lowerRoman": return romanNum(n,false); case "upperRoman": return romanNum(n,true);
+    case "bullet": return "•"; case "none": return "";
+    default: return String(n);
   }
-  const all=await z.all();
-  all.set("word/document.xml",new TextEncoder().encode(new XMLSerializer().serializeToString(copy)));
-  return await makeZip([...all].map(([name,data])=>({name,data}))).arrayBuffer();
+}
+const SIMPLE_FMT={decimal:"1",lowerLetter:"a",upperLetter:"A",lowerRoman:"i",upperRoman:"I"};
+function pHasContent(p){
+  for(const t of p.getElementsByTagNameNS(W,"t")) if(t.textContent.trim()) return true;
+  return p.getElementsByTagNameNS(W,"drawing").length>0||p.getElementsByTagNameNS(W,"pict").length>0;
+}
+// Метки нумерации (Word хранит их отдельно от текста, mammoth теряет многоуровневые номера и сбрасывает счётчики)
+async function numberingPass(copy,info,o){
+  const nx=await info.z.text("word/numbering.xml"); if(!nx) return false;
+  const nd=parseXml(nx), abs=new Map(), nums=new Map();
+  for(const a of nd.getElementsByTagNameNS(W,"abstractNum")){
+    const lv=[]; for(const l of kids(a,"lvl")){
+      const i=parseInt(wa(l,"ilvl"),10); if(isNaN(i)) continue;
+      const st=kid(l,"start"), pp=kid(l,"pPr"), ind=pp&&kid(pp,"ind");
+      lv[i]={start:st?parseInt(wa(st,"val"),10):1,fmt:wa(kid(l,"numFmt"),"val")||"decimal",text:wa(kid(l,"lvlText"),"val")||"",
+        left:ind?(tw(wa(ind,"left")||wa(ind,"start"))||0):0};
+    }
+    abs.set(wa(a,"abstractNumId"),lv);
+  }
+  for(const n of nd.getElementsByTagNameNS(W,"num")){
+    const o2={abs:wa(kid(n,"abstractNumId"),"val"),ov:{},hasOv:false};
+    for(const ov of kids(n,"lvlOverride")){ const i=parseInt(wa(ov,"ilvl"),10), so=kid(ov,"startOverride"); if(so){ o2.ov[i]=parseInt(wa(so,"val"),10); o2.hasOv=true; } }
+    nums.set(wa(n,"numId"),o2);
+  }
+  const sx=await info.z.text("word/styles.xml"), sInfo=new Map();
+  if(sx) for(const s of parseXml(sx).getElementsByTagNameNS(W,"style")){
+    const pp=kid(s,"pPr"), np=pp&&kid(pp,"numPr"), ni=np&&kid(np,"numId"), il=np&&kid(np,"ilvl");
+    sInfo.set(wa(s,"styleId"),{based:wa(kid(s,"basedOn"),"val"),name:wa(kid(s,"name"),"val")||"",numId:ni?wa(ni,"val"):null,ilvl:il?parseInt(wa(il,"val"),10):null});
+  }
+  const styleNum=id=>{ let numId=null,ilvl=null; const seen=new Set();
+    while(id&&!seen.has(id)){ seen.add(id); const s=sInfo.get(id); if(!s) break; if(numId===null&&s.numId!==null) numId=s.numId; if(ilvl===null&&s.ilvl!==null) ilvl=s.ilvl; id=s.based; }
+    return {numId,ilvl}; };
+  const isHead=id=>{ const s=sInfo.get(id); return /^heading\s*\d|^заголовок\s*\d/i.test(s?s.name:"")||/^(heading|заголовок)\d/i.test(id||""); };
+  const counters=new Map(), struct=o.l_mode==="struct"; let changed=false;
+  const body=copy.getElementsByTagNameNS(W,"body")[0];
+  for(const p of [...body.getElementsByTagNameNS(W,"p")]){
+    const pPr=kid(p,"pPr"), np=pPr&&kid(pPr,"numPr"), sid=pPr&&kid(pPr,"pStyle")?wa(kid(pPr,"pStyle"),"val"):null, sn=styleNum(sid);
+    let numId=np&&kid(np,"numId")?wa(kid(np,"numId"),"val"):null; let ilvl=np&&kid(np,"ilvl")?parseInt(wa(kid(np,"ilvl"),"val"),10):null;
+    if(numId===null) numId=sn.numId; if(ilvl===null) ilvl=sn.ilvl!==null?sn.ilvl:0;
+    if(!numId||numId==="0") continue;
+    const num=nums.get(numId), lvls=num&&abs.get(num.abs); if(!lvls||!lvls[ilvl]) continue;
+    const key=num.hasOv?"n"+numId:"a"+num.abs; let c=counters.get(key); if(!c){ c=[]; counters.set(key,c); }
+    const startOf=l=>num.ov[l]!==undefined?num.ov[l]:(lvls[l]?lvls[l].start:1);
+    c[ilvl]=c[ilvl]===undefined?startOf(ilvl):c[ilvl]+1; c.length=ilvl+1;
+    const def=lvls[ilvl]; if(def.fmt==="bullet"||def.fmt==="none") continue;
+    if(isHead(sid)||!pHasContent(p)) continue;
+    const val=l=>(l===ilvl||c[l]!==undefined)?c[l]:startOf(l);
+    const refs=[...def.text.matchAll(/%(\d)/g)].map(m=>+m[1]-1);
+    const label=def.text.replace(/%(\d)/g,(m,d)=>{ const l=+d-1; return fmtNum(val(l),lvls[l]?lvls[l].fmt:"decimal"); });
+    const simple=struct&&refs.length===1&&refs[0]===ilvl&&SIMPLE_FMT[def.fmt]&&/^%\d[.)]?$/.test(def.text);
+    let meta;
+    if(simple) meta={v:c[ilvl],f:def.fmt};
+    else {
+      meta={l:label,n:ilvl};
+      // убираем нумерацию Word, чтобы список не создавался; метка станет текстом
+      let pp=pPr; if(!pp){ pp=copy.createElementNS(W,"w:pPr"); p.insertBefore(pp,p.firstChild); }
+      let n2=kid(pp,"numPr"); if(!n2){ n2=copy.createElementNS(W,"w:numPr"); pp.appendChild(n2); }
+      let ni=kid(n2,"numId"); if(!ni){ ni=copy.createElementNS(W,"w:numId"); n2.appendChild(ni); }
+      ni.setAttributeNS(W,"w:val","0");
+    }
+    p.insertBefore(mkRun(copy,NUM_A+JSON.stringify(meta)+NUM_B),firstInsertPos(p)); changed=true;
+  }
+  return changed;
+}
+
+// Титульный лист: оценка положения текста и привязанных рисунков (в pt от угла страницы)
+function coverPass(copy,info,o){
+  const L=info.layout, S=L&&L.sections.length?L.sections[0]:readSect(null);
+  const PW=S.w/20, PH=S.h/20, ML=S.ml/20, MR=S.mr/20, MT=S.mt/20, MB=S.mb/20;
+  const body=copy.getElementsByTagNameNS(W,"body")[0], TH={major:null,minor:null};
+  const cover=[];
+  for(const c of [...body.children]){
+    if(c.namespaceURI===W&&/^(bookmarkStart|bookmarkEnd|proofErr|permStart|permEnd)$/.test(c.localName)) continue;
+    if(cover.length>=60||c.namespaceURI!==W||c.localName!=="p") break;
+    const pPr=kid(c,"pPr"), sid=pPr&&kid(pPr,"pStyle")?wa(kid(pPr,"pStyle"),"val"):null, st=sid&&info.styles.get(sid), nm=st?st.name:(sid||"");
+    if(/^(toc\s*\d|toc\s*heading|heading\s*\d|заголовок\s*\d|оглавление)/i.test(nm)) break;
+    if(pPr&&kid(pPr,"numPr")) break;
+    cover.push(c);
+    const brk=[...c.getElementsByTagNameNS(W,"br")].some(b=>wa(b,"type")==="page");
+    if(brk||(pPr&&kid(pPr,"sectPr"))) break;
+  }
+  const inChoice=n=>{ for(let a=n.parentNode;a;a=a.parentNode) if(a.localName==="Choice"&&a.namespaceURI===MC_NS) return true; return false; };
+  const anchorsOf=p=>[...p.getElementsByTagNameNS(WP_NS,"anchor")].filter(a=>!inChoice(a)&&a.getElementsByTagNameNS(A_NS,"blip").length);
+  const ext=a=>{ const e=[...a.children].find(c=>c.localName==="extent"); return e?{w:(parseInt(e.getAttribute("cx"),10)||0)/12700,h:(parseInt(e.getAttribute("cy"),10)||0)/12700}:{w:0,h:0}; };
+  if(!cover.some(p=>anchorsOf(p).some(a=>{ const e=ext(a); return e.w>=0.6*PW&&e.h>=0.6*PH; }))) return null;
+  // последний «значимый» абзац титула
+  let last=-1; cover.forEach((p,i)=>{ if(pHasContent(p)) last=i; });
+  cover.length=last+1;
+  const dflt=info.effPara(info.defPara);
+  const anal=p=>{
+    const pPr=kid(p,"pPr"), sid=pPr&&kid(pPr,"pStyle")?wa(kid(pPr,"pStyle"),"val"):null;
+    const base=Object.assign({},info.effPara(sid||info.defPara)), dp=parsePPr(pPr);
+    Object.keys(dp).forEach(k=>{ if(dp[k]!==undefined) base[k]=dp[k]; });
+    const markSz=pPr&&kid(pPr,"rPr")?parseRPr(kid(pPr,"rPr"),TH).size:undefined;
+    const bsz=base.size||dflt.size||11;
+    const lm=(base.line&&base.line.rule==="auto")?base.line.v/240:(base.line?0:1.15);
+    const exact=base.line&&base.line.rule!=="auto"?base.line.v/20:0;
+    const lines=[]; let cur=0, text="", maxSz=0, bold=false, color=null;
+    for(const r of p.getElementsByTagNameNS(W,"r")){
+      const rPr=kid(r,"rPr"), rs=rPr&&kid(rPr,"rStyle"), pr=Object.assign({},rs?info.effChar(wa(rs,"val")):{},parseRPr(rPr,TH)), sz=pr.size||bsz;
+      const t=[...r.getElementsByTagNameNS(W,"t")].map(x=>x.textContent).join("");
+      if(t.trim()){ cur=Math.max(cur,sz); maxSz=Math.max(maxSz,sz); text+=t; if(pr.b!==undefined?pr.b:base.b) bold=true; const cc=pr.color||base.color; if(cc&&!color) color=cc; }
+      const br=[...r.getElementsByTagNameNS(W,"br")].filter(b=>wa(b,"type")!=="page");
+      br.forEach(()=>{ lines.push(Math.max(cur,sz)); cur=0; });
+    }
+    lines.push(cur||markSz||bsz);
+    const h=lines.reduce((a,sz)=>a+(exact||sz*1.3*lm),0);
+    return {pPr,base,text:text.trim(),maxSz,lines,height:h+(base.before||0)+(base.after||0),before:base.before||0,after:base.after||0,lm,bold,color};
+  };
+  let cursor=MT, pending=0, firstText=true;
+  const an=cover.map(p=>({p,a:anal(p)}));
+  for(const x of an){
+    const {p,a}=x, start=cursor;
+    if(a.text){
+      const gap=pending+a.before; pending=a.after; firstText=false;
+      const meta={sz:r3(a.maxSz),gap:r3(Math.max(0,gap)),lh:r3(a.lm?a.lm*1.3:1.3),jc:a.base.jc||"left"};
+      if(a.color) meta.c=a.color;
+      p.insertBefore(mkRun(copy,COV_A+JSON.stringify(meta)+COV_B),firstInsertPos(p));
+    } else pending+=a.height;
+    cursor+=a.height;
+    for(const an2 of anchorsOf(p)){
+      const e=ext(an2), ch=n=>[...an2.children].find(c=>c.localName===n);
+      const ph=ch("positionH"), pv=ch("positionV");
+      const pos=(el)=>{ if(!el) return {rel:"",al:"",off:0}; const al=[...el.children].find(c=>c.localName==="align"), of=[...el.children].find(c=>c.localName==="posOffset");
+        return {rel:el.getAttribute("relativeFrom")||"",al:al?al.textContent.trim():"",off:of?(parseInt(of.textContent,10)||0)/12700:0}; };
+      const H=pos(ph), V=pos(pv);
+      let bx=0,bw=PW; if(/margin|column|character/i.test(H.rel)){ bx=ML; bw=PW-ML-MR; }
+      let x0=H.al==="right"?bx+bw-e.w:H.al==="center"?bx+(bw-e.w)/2:H.al==="left"||H.al==="inside"?bx:bx+H.off;
+      let by=0,bh=PH; if(/^margin|topMargin|bottomMargin/i.test(V.rel)){ by=MT; bh=PH-MT-MB; }
+      let y0;
+      if(/paragraph|line/i.test(V.rel)) y0=start+V.off; else y0=V.al==="bottom"?by+bh-e.h:V.al==="center"?by+(bh-e.h)/2:V.al==="top"?by:by+V.off;
+      const big=e.w>=0.6*PW&&e.h>=0.6*PH;
+      const dp=ch("docPr"); if(dp) dp.setAttribute("descr","@@DXI"+JSON.stringify({bg:big?1:0,x:r3(x0),y:r3(y0),w:r3(e.w),h:r3(e.h),beh:an2.getAttribute("behindDoc")==="1"?1:0})+"@@");
+    }
+  }
+  const lastP=cover[cover.length-1], mp=copy.createElementNS(W,"w:p");
+  mp.appendChild(mkRun(copy,COVER_END+JSON.stringify({pw:r3(PW),ph:r3(PH),ml:r3(ML),mr:r3(MR),mt:r3(MT),mb:r3(MB)})+"@@"));
+  lastP.parentNode.insertBefore(mp,lastP.nextSibling);
+  return {};
+}
+
+async function prepDocx(entry,o){
+  const info=entry.info; if(!info||!info.z) return null;
+  const L=info.layout, dx=await info.z.text("word/document.xml");
+  const copy=parseXml(dx), out={buf:null,cover:false,msgs:[]}; let changed=false;
+  try{
+    if(L&&L.sections.length>1){
+      const cb=copy.getElementsByTagNameNS(W,"body")[0];
+      for(const p of sectEndParagraphs(cb)){
+        const mp=copy.createElementNS(W,"w:p"); mp.appendChild(mkRun(copy,SECT_MARK)); p.parentNode.insertBefore(mp,p.nextSibling); changed=true;
+      }
+    }
+  }catch(e){ out.msgs.push("разделы: "+((e&&e.message)||e)); }
+  try{ if(await numberingPass(copy,info,o)) changed=true; }catch(e){ out.msgs.push("нумерация списков: "+((e&&e.message)||e)); }
+  if(o.c_cover!=="image"){
+    try{ if(coverPass(copy,info,o)){ changed=true; out.cover=true; } }catch(e){ out.msgs.push("титульный лист: "+((e&&e.message)||e)); }
+  }
+  if(!changed) return out;
+  if(!info.zall) info.zall=await info.z.all();
+  const all=new Map(info.zall); all.set("word/document.xml",new TextEncoder().encode(new XMLSerializer().serializeToString(copy)));
+  out.buf=await makeZip([...all].map(([name,data])=>({name,data}))).arrayBuffer();
+  return out;
 }
 
 /* ---------- сопоставление стилей и генерация CSS ---------- */
@@ -902,7 +1094,7 @@ function toMarkdown(doc,body,o,ctx){
     if(/^h[1-6]$/.test(t)){
       const txt=headingText(el); if(!txt) return; const n=+t[1];
       out.push((o.md_heading==="setext"&&n<=2)?txt+"\n"+(n===1?"=":"-").repeat(Math.max(3,txt.length)):"#".repeat(n)+" "+txt);
-    } else if(t==="p"||t==="caption"){ const s=para([...el.childNodes]); if(s) out.push(s); }
+    } else if(t==="p"||t==="caption"){ let s=para([...el.childNodes]); if(s&&el.classList.contains("toc-title")) s=wrap(strongM,s); if(s) out.push(s); }
     else if(t==="ul"||t==="ol"){ const s=list(el); if(s) out.push(s); }
     else if(t==="blockquote"){ const inner=blocks(el).join("\n\n"); if(inner) out.push(inner.split("\n").map(l=>l?"> "+l:">").join("\n")); }
     else if(t==="pre"){ const s=el.textContent.replace(/\n$/,""), fence=(o.md_fence==="~"?"~":"`").repeat(Math.max(3,(s.match(/^(`{3,}|~{3,})/gm)||[]).reduce((m,x)=>Math.max(m,x.length+1),0))); out.push(fence+"\n"+s+"\n"+fence); }
@@ -918,11 +1110,6 @@ function toMarkdown(doc,body,o,ctx){
   }
   const parts=[], lang=o.o_lang;
   if(o.md_front){ const q=JSON.stringify, fm=["---","title: "+q(ctx.title)]; if(lang) fm.push("lang: "+q(lang)); fm.push("source: "+q(ctx.fileName),"---"); parts.push(fm.join("\n")); }
-  if(o.s_toc&&heads.length){
-    const lines=[wrap(strongM,TOC_TITLE_MD[lang]||TOC_TITLE_MD.ru),""], st=[];
-    heads.forEach(h=>{ const lvl=+h.tagName[1]; while(st.length&&st[st.length-1]>=lvl) st.pop(); lines.push("  ".repeat(st.length)+bullet+" ["+escMd(h.textContent.replace(/\s+/g," ").trim())+"](#"+headSlug.get(h)+")"); st.push(lvl); });
-    parts.push(lines.join("\n"));
-  }
   const defText=d=>{ const bl=blocks(d.el).join("\n\n").split("\n").map((l,i)=>i===0||l===""?l:"    "+l).join("\n"); return "[^"+d.label+"]: "+bl; };
   const R=ctx.R, secEls=(R&&R.useSec)?[...body.children].filter(c=>c.matches&&c.matches("section.docx-section")):null;
   if(!secEls||!secEls.length){
@@ -1060,9 +1247,10 @@ function layoutPass(doc,body,entry,o,messages){
   tinfo.forEach(T=>{
     T.t.setAttribute("data-dx-ti",T.ti);
     if(T.g.merged) T.t.setAttribute("data-dx-merged","1");
-    if(!T.spec) return;
+    const wrapCss=o.t_wrap?";overflow-wrap:anywhere;word-break:break-word":"";
+    if(!T.spec){ if(o.t_wrap) T.t.setAttribute("style","overflow-wrap:anywhere;word-break:break-word"); return; }
     T.t.setAttribute("data-dx-spec","1");
-    T.t.setAttribute("style","table-layout:fixed;width:"+fmtN(T.spec.w)+"%");
+    T.t.setAttribute("style","table-layout:fixed;width:"+fmtN(T.spec.w)+"%"+wrapCss);
     const cg=doc.createElement("colgroup");
     T.spec.cols.forEach(pc=>{ const c=doc.createElement("col"); c.setAttribute("style","width:"+fmtN(pc)+"%"); cg.appendChild(c); });
     const cap=[...T.t.children].find(c=>c.tagName==="CAPTION"); if(cap) cap.after(cg); else T.t.prepend(cg);
@@ -1201,6 +1389,7 @@ const TOC_TITLE = {ru:"Содержание",en:"Contents",et:"Sisukord"};
 
 function buildStyleMap(o,maps){
   const m=[];
+  for(let i=1;i<=9;i++) m.push("p[style-name='toc "+i+"'] => p.docx-toc-"+i+":fresh"); m.push("p[style-name='TOC Heading'] => p.docx-toc-title:fresh");
   String(o.s_custom||"").split(/\r?\n/).map(s=>s.trim()).filter(s=>s && !s.startsWith("#")).forEach(s=>m.push(s));
   maps.rules.forEach(r=>m.push(r));
   if(o.s_titleh1) m.push("p[style-name='Title'] => h1.doc-title:fresh");
@@ -1211,6 +1400,171 @@ function buildStyleMap(o,maps){
   if(o.s_strike==="del") m.push("strike => del");
   else if(o.s_strike==="ignore") m.push("strike =>");
   return m;
+}
+
+/* ---------- обработка после mammoth: номера списков, титульный лист, оглавление ---------- */
+const addStyle=(el,css)=>{ const s=(el.getAttribute("style")||"").trim().replace(/;$/,""); el.setAttribute("style",(s?s+";":"")+css); };
+function textNodes(root){ const out=[], w=root.ownerDocument.createTreeWalker(root,4); for(let n=w.nextNode();n;n=w.nextNode()) out.push(n); return out; }
+function fixLists(doc,body,o){
+  const hits=textNodes(body).filter(n=>n.nodeValue.indexOf(NUM_A)>=0);
+  hits.forEach(tn=>{
+    const s=tn.nodeValue, i=s.indexOf(NUM_A), j=s.indexOf(NUM_B,i); if(j<0) return;
+    let meta=null; try{ meta=JSON.parse(s.slice(i+1,j)); }catch(e){}
+    const before=s.slice(0,i), after=s.slice(j+1);
+    if(!meta){ tn.nodeValue=before+after; return; }
+    if(meta.l!==undefined){
+      tn.nodeValue=before;
+      const sp=doc.createElement("span"); sp.className="docx-num"; sp.textContent=meta.l;
+      const rest=doc.createTextNode(" "+after.replace(/^\s+/,""));
+      tn.parentNode.insertBefore(sp,tn.nextSibling); sp.after(rest);
+      const host=sp.closest("p,h1,h2,h3,h4,h5,h6,li,td,th,div");
+      if(host&&o.o_out!=="md"&&!/^(td|th)$/i.test(host.tagName)){ host.classList.add("docx-nl"); if(meta.n>0) addStyle(host,"margin-left:"+r3(meta.n)+"em"); }
+    } else {
+      tn.nodeValue=before+after;
+      const li=tn.parentNode.closest&&tn.parentNode.closest("li"), ol=li&&li.parentElement;
+      if(ol&&ol.tagName==="OL"&&!ol.hasAttribute("data-dx-set")){
+        const idx=[...ol.children].filter(c=>c.tagName==="LI").indexOf(li), start=meta.v-idx;
+        ol.setAttribute("data-dx-set","1");
+        if(start!==1&&start>0) ol.setAttribute("start",start);
+        const t=SIMPLE_FMT[meta.f]; if(t&&t!=="1") ol.setAttribute("type",t);
+      }
+    }
+  });
+  // «пустые» обёртки уровней: ul > li > ul > li > ol, когда родительские уровни в документе не использовались
+  let again=true, guard=0;
+  while(again&&guard++<20){
+    again=false;
+    for(const li of [...body.querySelectorAll("li")].reverse()){
+      const par=li.parentElement; if(!par||!/^(UL|OL)$/.test(par.tagName)||par.children.length!==1) continue;
+      const own=[...li.childNodes].some(n=>n.nodeType===3?n.nodeValue.trim():(n.nodeType===1&&!/^(UL|OL)$/.test(n.tagName)&&(n.tagName!=="A"||n.textContent.trim()||n.querySelector("img"))));
+      const hasList=[...li.children].some(c=>/^(UL|OL)$/.test(c.tagName));
+      if(own||!hasList) continue;
+      const lists=[...li.children].filter(c=>/^(UL|OL)$/.test(c.tagName)); lists.forEach(l=>par.before(l)); par.remove(); again=true; break;
+    }
+  }
+}
+
+function coverCss(plain){
+  if(plain) return [".docx-cover{margin:0 0 2em;break-after:page}",".docx-cover img{max-width:100%;height:auto}"];
+  return [".docx-cover{position:relative;container-type:inline-size;overflow:hidden;width:100%;box-sizing:border-box;margin:0 auto 2em;color:#262626;break-after:page}",
+    ".docx-cover-in{position:absolute;inset:0;box-sizing:border-box;z-index:1}",".docx-cover-in>p{margin:0;overflow-wrap:break-word}",
+    ".docx-cover-bg,.docx-cover-fg{position:absolute;max-width:none;margin:0;display:block}",".docx-cover-bg{z-index:0}",".docx-cover-fg{z-index:2}"];
+}
+function buildCover(doc,body,o,messages){
+  const mark=[...body.querySelectorAll("p")].find(p=>p.textContent.startsWith(COVER_END)); if(!mark) return null;
+  let g=null; try{ g=JSON.parse(mark.textContent.slice(COVER_END.length).replace(/@@\s*$/,"")); }catch(e){}
+  const parent=mark.parentNode; if(!g){ mark.remove(); return null; }
+  const md=o.o_out==="md", plain=md||o.c_cover==="text";
+  const nodes=[]; for(let n=parent.firstChild;n&&n!==mark;n=n.nextSibling) nodes.push(n);
+  const q=pt=>r3(pt/g.pw*100)+"cqw";
+  const cover=doc.createElement("div"); cover.className="docx-cover"+(plain?" docx-cover-plain":"");
+  const inner=doc.createElement("div"); inner.className="docx-cover-in";
+  const bgs=[], fgs=[]; let firstTxt=true;
+  nodes.forEach(node=>{
+    if(node.nodeType!==1||node.tagName!=="P"){ inner.appendChild(node); return; }
+    [...node.querySelectorAll("img")].forEach(im=>{
+      const m=/@@DXI(\{.*?\})@@/.exec(im.getAttribute("alt")||""); if(!m) return;
+      let inf=null; try{ inf=JSON.parse(m[1]); }catch(e){} if(!inf) return;
+      im.setAttribute("alt",""); im.remove(); (inf.bg?bgs:fgs).push({im,inf});
+    });
+    let meta=null;
+    for(const tn of textNodes(node)){ const s=tn.nodeValue, i=s.indexOf(COV_A); if(i<0) continue; const j=s.indexOf(COV_B,i);
+      try{ meta=JSON.parse(s.slice(i+1,j)); }catch(e){} tn.nodeValue=s.slice(0,i)+s.slice(j+1); break; }
+    if(!node.textContent.trim()&&!node.querySelector("img")){ node.remove(); return; }
+    if(meta){
+      const css=[];
+      if(plain){ css.push("font-size:"+meta.sz+"pt"); if(!firstTxt) css.push("margin:"+r3(Math.min(meta.gap,24))+"pt 0 0"); }
+      else css.push("font-size:"+q(meta.sz),"margin-top:"+q(meta.gap),"line-height:"+meta.lh);
+      if(meta.jc&&meta.jc!=="left") css.push("text-align:"+meta.jc);
+      if(meta.c) css.push("color:"+meta.c);
+      addStyle(node,css.join(";")); firstTxt=false;
+    }
+    inner.appendChild(node);
+  });
+  mark.remove();
+  if(plain){
+    fgs.concat(bgs.filter(x=>!x.inf.bg)).forEach(({im,inf})=>{ im.setAttribute("data-dx-fit","1"); addStyle(im,"display:block;width:"+Math.round(inf.w*4/3)+"px;max-width:100%;height:auto;margin:0 0 .8em"); cover.appendChild(im); });
+    while(inner.firstChild) cover.appendChild(inner.firstChild);
+    if(bgs.some(x=>x.inf.bg)&&!md) messages.push({type:"info",message:"Титульный лист: фоновая картинка пропущена (выбран режим «только текст и логотип»)."});
+    if(md) messages.push({type:"info",message:"Титульный лист в Markdown передан текстом и логотипом: наложение текста на картинку в Markdown невозможно."});
+  } else {
+    cover.style.cssText="aspect-ratio:"+r3(g.pw)+" / "+r3(g.ph)+";max-width:"+Math.round(g.pw*4/3)+"px";
+    inner.style.cssText="padding:"+q(g.mt)+" "+q(g.mr)+" 0 "+q(g.ml);
+    bgs.forEach(({im,inf})=>{ im.className="docx-cover-bg"; im.setAttribute("data-dx-fit","1"); im.setAttribute("style","left:"+q(inf.x)+";top:"+q(inf.y)+";width:"+q(inf.w)+";height:"+q(inf.h)); cover.appendChild(im); });
+    cover.appendChild(inner);
+    fgs.forEach(({im,inf})=>{ im.className="docx-cover-fg"; im.setAttribute("data-dx-fit","1"); im.setAttribute("style","left:"+q(inf.x)+";top:"+q(inf.y)+";width:"+q(inf.w)+";height:auto"); cover.appendChild(im); });
+  }
+  parent.insertBefore(cover,parent.firstChild);
+  for(let n=cover.nextSibling;n&&n.nodeType===1&&n.tagName==="P"&&!n.textContent.trim()&&!n.querySelector("img");n=cover.nextSibling) n.remove();
+  return {plain,css:coverCss(plain)};
+}
+
+// Оглавление: свои абзацы TOC из документа превращаются в вложенный список со ссылками на заголовки
+function tocLevel(p){ const m=/docx-toc-(\d)/.exec(p.className); return m?+m[1]:0; }
+function nestToc(doc,items){
+  const root=doc.createElement("ul"), stack=[{lvl:items[0].lvl,ul:root}]; let last=null;
+  items.forEach(it=>{
+    const top=stack[stack.length-1];
+    if(it.lvl>top.lvl&&last){ const ul=doc.createElement("ul"); last.appendChild(ul); stack.push({lvl:it.lvl,ul}); }
+    else while(stack.length>1&&it.lvl<stack[stack.length-1].lvl) stack.pop();
+    stack[stack.length-1].ul.appendChild(it.li); last=it.li;
+  });
+  return root;
+}
+function stripPageNum(p){
+  const ns=textNodes(p); let full=ns.map(n=>n.nodeValue).join("");
+  const m=/[\t ]*\t[ \t]*[0-9IVXLCivxlc]{1,6}[ \t]*$/.exec(full);
+  if(m){ let k=m[0].length; for(let i=ns.length-1;i>=0&&k>0;i--){ const v=ns[i].nodeValue, cut=Math.min(k,v.length); ns[i].nodeValue=v.slice(0,v.length-cut); k-=cut; } }
+  textNodes(p).forEach(n=>{ n.nodeValue=n.nodeValue.replace(/\t+/g," "); });
+}
+function normT(s){ return s.replace(/\s+/g," ").trim().toLowerCase(); }
+function setupToc(doc,body,o,heads,messages,splitMd){
+  const mode=o.s_tocm||"doc", lang=o.o_lang;
+  const els=[...body.querySelectorAll("p")].filter(p=>/(^| )docx-toc-/.test(p.className)&&!p.closest("td,th"));
+  const ensureId=h=>{ if(h.id) return h.id; const used=new Set([...body.querySelectorAll("[id]")].map(e=>e.id)); const s=slug(h.textContent); let id=s,i=2; while(used.has(id)) id=s+"-"+(i++); h.id=id; return id; };
+  let nav=null, place=null;
+  if(els.length){ place=els[0]; }
+  if(mode==="doc"&&els.length){
+    const items=[]; let title=null, broken=0;
+    els.forEach(p=>{
+      const lvl=tocLevel(p), isTitle=/docx-toc-title/.test(p.className);
+      stripPageNum(p);
+      if(!p.textContent.trim()) return;
+      const a=p.querySelector("a[href^='#']");
+      if(!title&&!items.length&&(isTitle||!a)){ title=p.textContent.replace(/\s+/g," ").trim(); return; }
+      if(isTitle){ return; }
+      const li=doc.createElement("li"); const text=p.textContent.replace(/\s+/g," ").trim();
+      let href=a?a.getAttribute("href"):null;
+      if(href&&!body.querySelector('[id="'+href.slice(1).replace(/"/g,'\\"')+'"]')) href=null;
+      if(!href){
+        const nt=normT(text), h=heads.find(x=>{ const ht=normT(x.textContent); return ht&&(nt===ht||nt.endsWith(" "+ht)); });
+        if(h) href="#"+ensureId(h); else if(a) broken++;
+      }
+      if(href&&!splitMd){ const l=doc.createElement("a"); l.setAttribute("href",href); l.textContent=text; li.appendChild(l); } else li.textContent=text;
+      items.push({lvl:lvl||1,li});
+    });
+    if(items.length){
+      nav=doc.createElement("nav"); nav.className="toc";
+      const tt=doc.createElement("p"); tt.className="toc-title"; tt.textContent=title||TOC_TITLE[lang]||TOC_TITLE.ru; nav.appendChild(tt);
+      nav.appendChild(nestToc(doc,items));
+      if(broken) messages.push({type:"warning",message:"В оглавлении документа пунктов, ссылки которых не удалось сопоставить с заголовками: "+broken+". Они оставлены без ссылок."});
+    }
+    if(nav){ place.before(nav); }
+    els.forEach(p=>p.remove());
+    if(nav) return nav;
+  } else els.forEach(p=>{ if(p!==place) p.remove(); });
+  if(els.length&&place&&place.parentNode) place.remove();
+  if(mode==="none"||splitMd) return null;
+  if(mode==="doc"&&els.length&&!nav) { /* TOC документа пуст — строим из заголовков */ }
+  if(!heads.length) return null;
+  heads.forEach(ensureId);
+  nav=doc.createElement("nav"); nav.className="toc";
+  const tt=doc.createElement("p"); tt.className="toc-title"; tt.textContent=TOC_TITLE[lang]||TOC_TITLE.ru; nav.appendChild(tt);
+  const items=heads.map(h=>{ const li=doc.createElement("li"), a=doc.createElement("a"); a.setAttribute("href","#"+h.id); a.textContent=h.textContent.trim()||h.id; li.appendChild(a); return {lvl:+h.tagName[1],li}; });
+  nav.appendChild(nestToc(doc,items));
+  const cov=body.querySelector(".docx-cover");
+  if(cov) cov.after(nav); else body.insertBefore(nav,body.firstChild);
+  return nav;
 }
 
 async function convert(entry,o){
@@ -1233,8 +1587,10 @@ async function convert(entry,o){
       return {src:"images/"+name};
     })
   };
-  const lbuf = entry.info&&entry.info.layout&&entry.info.layout.markedBuf;
-  const res = await mammoth.convertToHtml({arrayBuffer: lbuf||entry.buffer}, opts);
+  let prep=null;
+  try{ prep=await prepDocx(entry,o); }catch(err){ messages.push({type:"warning",message:"Предобработка документа не выполнена: "+((err&&err.message)||err)}); }
+  if(prep&&prep.msgs) prep.msgs.forEach(m=>messages.push({type:"warning",message:"Не удалось применить: "+m}));
+  const res = await mammoth.convertToHtml({arrayBuffer: (prep&&prep.buf)||entry.buffer}, opts);
   res.messages.forEach(m=>messages.push({type:m.type,message:m.message}));
   if(!res.value.trim()) messages.push({type:"warning",message:"Документ не содержит преобразуемого содержимого."});
 
@@ -1242,9 +1598,14 @@ async function convert(entry,o){
   const body = doc.body;
   const full = o.o_mode==="full";
 
+  const extraCss=[];
+  try{ fixLists(doc,body,o); }catch(err){ messages.push({type:"warning",message:"Нумерация списков обработана не полностью: "+((err&&err.message)||err)}); }
+  if(body.querySelector(".docx-nl")) extraCss.push(".docx-nl.docx-nl{padding-left:3.6em;text-indent:-3.6em}",".docx-nl .docx-num{display:inline-block;min-width:3.2em;margin-right:.4em;text-indent:0}");
+
   // разделы, ширина столбцов таблиц, размеры изображений
   let R=null;
   try{ R=layoutPass(doc,body,entry,o,messages); }catch(err){ messages.push({type:"warning",message:"Не удалось применить макет (разделы, ширины столбцов): "+((err&&err.message)||err)}); }
+  try{ const cv=buildCover(doc,body,o,messages); if(cv) extraCss.push(...cv.css); }catch(err){ messages.push({type:"warning",message:"Титульный лист обработан не полностью: "+((err&&err.message)||err)}); }
 
   // изображения
   body.querySelectorAll("img").forEach(img=>{
@@ -1278,6 +1639,14 @@ async function convert(entry,o){
     }
     if(o.s_tborder && !full) t.setAttribute("border","1");
   });
+  if(o.t_narrow==="scroll" && o.o_out!=="md"){
+    const tops=[...body.querySelectorAll("table")].filter(t=>!t.parentElement.closest("td,th"));
+    tops.forEach(t=>{
+      const cols=domGrid(t).cols||1; addStyle(t,"min-width:"+Math.max(360,cols*110)+"px");
+      const w=doc.createElement("div"); w.className="docx-tscroll"; t.replaceWith(w); w.appendChild(t);
+    });
+    if(tops.length) extraCss.push(".docx-tscroll{overflow-x:auto;max-width:100%}");
+  }
 
   // ссылки
   if(o.o_links) body.querySelectorAll('a[href^="http"]').forEach(a=>{ a.setAttribute("target","_blank"); a.setAttribute("rel","noopener noreferrer"); });
@@ -1296,24 +1665,27 @@ async function convert(entry,o){
   // якоря и оглавление
   const heads=[...body.querySelectorAll("h1,h2,h3,h4,h5,h6")];
   const firstHeading = heads.length ? heads[0].textContent.trim() : "";
+  const tocMode=o.s_tocm||"doc";
+  const splitMd=o.o_out==="md"&&!!o.md_split&&!!R&&R.useSec&&body.querySelectorAll("section.docx-section").length>1;
+  if(o.s_ids || o.o_out==="md"){
+    const used=new Set([...body.querySelectorAll("[id]")].map(e=>e.id));
+    heads.forEach(h=>{ if(h.id) return; let s=slug(h.textContent), id=s, i=2; while(used.has(id)) id=s+"-"+(i++); used.add(id); h.id=id; });
+  }
+  try{ setupToc(doc,body,o,heads,messages,splitMd); }catch(err){ messages.push({type:"warning",message:"Оглавление обработано не полностью: "+((err&&err.message)||err)}); }
   if(o.o_out==="md"){
     if(o.i_mode==="embed" && body.querySelector("img")) messages.push({type:"warning",message:"Изображения встроены в Markdown как data-URI. Многие редакторы такие картинки не показывают: выберите «Вынести в файлы (ZIP)»."});
     const title=firstHeading||entry.base;
     const md=toMarkdown(doc,body,o,{heads,title,fileName:entry.name,R});
     if(o.md_split){
-      if(md.notes) { if(o.md_front||o.s_toc) messages.push({type:"info",message:"В режиме заметок по разделам блок front matter и оглавление не создаются."}); messages.push({type:"info",message:"Разбиение по разделам: заметок — "+md.notes.length+". В архив добавлены заметки .md и общая папка images/."}); }
+      if(md.notes) { if(o.md_front||tocMode=="gen") messages.push({type:"info",message:"В режиме заметок по разделам блок front matter и сгенерированное оглавление не создаются; оглавление документа остаётся в первой заметке без ссылок."}); messages.push({type:"info",message:"Разбиение по разделам: заметок — "+md.notes.length+". В архив добавлены заметки .md и общая папка images/."}); }
       else messages.push({type:"info",message:"В документе один раздел — разбиение на заметки не выполнено."});
     }
     if(md.htmlTables) messages.push({type:"info",message:"Таблиц, сохранённых как HTML (объединённые ячейки, вложенное содержимое или выбран режим «всегда HTML»): "+md.htmlTables+"."});
-    const pcss=[].concat(themeCss("auto"),"img{max-width:100%;height:auto}","table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:.4em .7em;vertical-align:top}");
+    const pcss=[].concat(themeCss("auto"),"img{max-width:100%;height:auto}","table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:.4em .7em;vertical-align:top}",extraCss);
     let pv='<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+pcss.join("")+'</style></head><body>'+body.innerHTML+'</body></html>';
     images.forEach(im=>{ pv=pv.split('src="images/'+im.name+'"').join('src="data:'+im.ct+';base64,'+im.b64+'"'); });
     pv=withPvScript(pv,entry,R);
     return {html:md.text, notes:md.notes, preview:pv, images, messages, size:md.text.length, items:maps.items, css:"", ext:"md", layout:R};
-  }
-  if(o.s_ids || o.s_toc){
-    const used=new Set([...body.querySelectorAll("[id]")].map(e=>e.id));
-    heads.forEach(h=>{ if(h.id) return; let s=slug(h.textContent), id=s, i=2; while(used.has(id)) id=s+"-"+(i++); used.add(id); h.id=id; });
   }
   let container=null;
   const needScope=!full && o.c_enable && !!entry.info;
@@ -1324,24 +1696,9 @@ async function convert(entry,o){
     body.appendChild(container);
   }
   const root = container || body;
-  if(o.s_toc && heads.length){
-    const nav=doc.createElement("nav"); nav.className="toc";
-    const tt=doc.createElement("p"); tt.className="toc-title"; tt.textContent=TOC_TITLE[o.o_lang]||TOC_TITLE.ru; nav.appendChild(tt);
-    const rootUl=doc.createElement("ul"); nav.appendChild(rootUl);
-    const stack=[{level:parseInt(heads[0].tagName[1],10),ul:rootUl}]; let lastLi=null;
-    heads.forEach(h=>{
-      const lvl=parseInt(h.tagName[1],10); const top=stack[stack.length-1];
-      if(lvl>top.level && lastLi){ const ul=doc.createElement("ul"); lastLi.appendChild(ul); stack.push({level:lvl,ul}); }
-      else while(stack.length>1 && lvl<stack[stack.length-1].level) stack.pop();
-      const li=doc.createElement("li"), a=doc.createElement("a"); a.href="#"+h.id; a.textContent=h.textContent.trim()||h.id;
-      li.appendChild(a); stack[stack.length-1].ul.appendChild(li); lastLi=li;
-    });
-    root.insertBefore(nav, root.firstChild);
-  }
-
   // CSS из стилей документа
   const o2 = (R&&R.useSec&&o.p_maxw) ? Object.assign({},o,{c_width:false}) : o;
-  const docCss = ((o.c_enable && entry.info) ? genCss(entry,o2,maps.items,full) : []).concat(R?layoutCss(o,R,full):[]);
+  const docCss = ((o.c_enable && entry.info) ? genCss(entry,o2,maps.items,full) : []).concat(R?layoutCss(o,R,full):[],extraCss);
   // сериализация
   let bodyLines;
   if(o.o_format==="pretty"){ bodyLines=[]; serializeChildren(body, full?1:0, bodyLines); }
@@ -1606,7 +1963,7 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
 });
 
 loadOpts(); updateDisabled(); render();
-window.__docx2html={convert,getOpts,addFiles,state,toMarkdown,layoutPass}; // для отладки
+window.__docx2html={convert,getOpts,addFiles,state,toMarkdown,layoutPass,prepDocx,openZip}; // для отладки
 })();
 </script>
 </body>
